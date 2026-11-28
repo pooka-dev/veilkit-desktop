@@ -6,8 +6,8 @@ epic: "2611-veilkit-desktop"
 status: progress
 related-code: [app/src/features/text/, sidecar/src/veilkit_sidecar/methods.py, sidecar/src/veilkit_sidecar/tokens.py]
 spec: [docs/specs/pages/text-workbench.md, docs/specs/modules/sidecar-rpc.md]
-adr: pending
-review: pending
+adr: "none: 화면 동작은 사양에 기록, IPC 결정은 0002"
+review: passed (2026-11-28, rounds 2)
 links: []
 ---
 
@@ -26,10 +26,10 @@ LLM 답변처럼 토큰이 섞인 텍스트를 붙여넣으면 키셋을 자동�
 
 ## Acceptance
 
-- [ ] 가린 결과를 복원 화면으로 보내면 원문과 같은 텍스트가 나오고 복원 구간이 강조된다.
-- [ ] 두 키셋의 토큰이 섞여도 모두 복원되고 강조 위치가 맞다.
-- [ ] 키셋에 없는 번호, 저장소에 없는 키셋, 괄호가 깨진 토큰이 각각 경고로 표시된다.
-- [ ] 복원 중에는 키셋이 새로 저장되지 않는다.
+- [x] 가린 결과를 복원 화면으로 보내면 원문과 같은 텍스트가 나오고 복원 구간이 강조된다.
+- [x] 두 키셋의 토큰이 섞여도 모두 복원되고 강조 위치가 맞다.
+- [x] 키셋에 없는 번호, 저장소에 없는 키셋, 괄호가 깨진 토큰이 각각 경고로 표시된다.
+- [x] 복원 중에는 키셋이 새로 저장되지 않는다.
 
 ## 체크포인트
 
@@ -37,12 +37,13 @@ LLM 답변처럼 토큰이 섞인 텍스트를 붙여넣으면 키셋을 자동�
   - 근거: `sidecar/tests/test_text.py` `RestoreTest` 5개 통과 (샘플 정확 복원, 두 키셋 위치, `ordinal_missing`·`keyset_missing`·깨진 토큰 3종, 복원 시 저장소 바이트 불변, 토큰 없는 입력).
 - [x] CP-02 복원 화면이 키셋 목록, 강조, 경고, 복사를 보여 준다
   - 근거: `text-flow.test.tsx` `restores sent output and reports unknown, missing and broken tokens` 통과 (복원으로 보내기 전환, 원문 일치, `저장소에 있음`·`저장소에 없음`, 종류 라벨, 경고 3종).
-- [ ] CP-03 화면 사양을 작성하고 독립 리뷰를 통과한다
+- [x] CP-03 화면 사양을 작성하고 독립 리뷰를 통과한다
+  - 근거: `docs/specs/pages/text-workbench.md`. 독립 리뷰 2회 (`## 예외 케이스`).
 - [ ] CP-04 실제 앱 창에서 복원 흐름을 사람이 확인한다 (agent-work/manual-task/261128_008_visual-check.md CP-02)
 
 ## 예외 케이스
 
-독립 리뷰 1회차(2026-11-28) 처리:
+독립 리뷰(2026-11-28, 2회) 처리:
 
 | 지적 | 처리 | 근거 |
 | --- | --- | --- |
@@ -50,7 +51,26 @@ LLM 답변처럼 토큰이 섞인 텍스트를 붙여넣으면 키셋을 자동�
 | [minor] 처리 시간이 토큰 수의 제곱에 비례 | 수용. 261128_001 기록 참조 | `test_many_missing_keysets_restore_in_linear_time` |
 | [minor] **복원으로 보내기**를 키보드로 누르면 포커스를 잃음 | 수용. 전환 후 복원 입력에 포커스를 둔다 | `text-flow.test.tsx` `restores sent output…` (activeElement) |
 | [확인 필요] 복원한 원문이 일반 클립보드로 기기 밖에 나갈 수 있음 | 이월. 클립보드 정책을 에픽 백로그에 남기고 사양의 알려진 한계에 적었다 | `docs/specs/pages/text-workbench.md` |
+| [minor, 2회차] 다시 시도가 성공해도 실패 안내가 남음 | 수용. 요청을 시작할 때 같은 입력의 오류를 지운다 | `text-flow.test.tsx` `clears a restore error once a retry succeeds` (수정 전 실패 확인) |
+| [minor, 2회차] 선형 시간 테스트가 이전 구현도 통과시킴 | 수용. 없는 키셋 2만 개, 15초 상한(현재 1.7초, 이전 구현은 수 분) | `test_many_missing_keysets_restore_in_linear_time` |
+
+## 검증
+
+2026-11-28, 저장소 루트에서 실행:
+
+| 명령 | 결과 |
+| --- | --- |
+| `uv run --project sidecar python -m unittest discover -s sidecar/tests` | 26개 통과 |
+| `uvx ruff@0.15.1 check sidecar`, `format --check` | 통과 |
+| `npm run check`, `npm --workspace app run build` | 통과 |
+| `npm test` | 15개 통과 (화면 흐름 9개는 실제 사이드카 사용) |
+| `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | 통과 |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | 14개 통과 |
+| `VEILKIT_TEST_PROFILE=<임시> npm run dev` | 앱 시작 시 프로필(0700)·암호화 저장소(0600) 생성, 종료 후 사이드카 프로세스 없음 |
+
+실제 창 모습과 키체인 첫 실행·재실행은 에이전트 환경에 화면 캡처·입력 자동화 권한이 없어 [수동 확인](../../manual-task/261128_008_visual-check.md)으로 남겼다.
 
 ## 재개 메모
 
-- 2026-11-28 착수.
+- 2026-11-28 구현과 독립 리뷰 2회를 마쳤다. 남은 것은 실제 창·키체인 확인(agent-work/manual-task/261128_008_visual-check.md)이다. 그 결과로 열린 체크포인트와 완료 조건을 닫고 `--ready` 검사 후 `done`으로 옮긴다.
+- 완료 조건 중 체크하지 않은 항목은 실제 창·키체인 확인이 필요한 것이다. 체크한 화면 항목은 jsdom에서 실제 사이드카로 검증했다.

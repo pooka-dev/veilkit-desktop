@@ -138,11 +138,12 @@ class RestoreTest(StoreCase, unittest.TestCase):
         self.assertEqual(len(restored["malformed"]), 1)
 
     def test_many_missing_keysets_restore_in_linear_time(self) -> None:
-        text = " ".join(f"[[veilkit:{index:032x}:1]]" for index in range(3000))
+        # The quadratic version took about 30 s for 10,000 keysets and would take minutes here.
+        text = " ".join(f"[[veilkit:{index:032x}:1]]" for index in range(20_000))
         started = time.perf_counter()
         restored = self.restore(text)
-        self.assertLess(time.perf_counter() - started, 10)
-        self.assertEqual(len(restored["unresolved"]), 3000)
+        self.assertLess(time.perf_counter() - started, 15)
+        self.assertEqual(len(restored["unresolved"]), 20_000)
         self.assertEqual({keyset["status"] for keyset in restored["keysets"]}, {"missing"})
 
     def test_text_without_tokens_is_returned_unchanged(self) -> None:

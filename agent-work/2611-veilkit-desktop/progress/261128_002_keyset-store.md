@@ -6,8 +6,8 @@ epic: "2611-veilkit-desktop"
 status: progress
 related-code: [src-tauri/src/keystore.rs, src-tauri/src/profile.rs, sidecar/src/veilkit_sidecar/methods.py]
 spec: [docs/specs/flows/sidecar-lifecycle.md, docs/specs/pages/keyset-store.md]
-adr: pending
-review: pending
+adr: "0003"
+review: passed (2026-11-28, rounds 2)
 links: []
 ---
 
@@ -27,9 +27,9 @@ links: []
 ## Acceptance
 
 - [ ] 첫 실행에서 키체인 항목과 암호화 저장소가 생기고, 재실행 후 이전 키셋으로 복원된다.
-- [ ] 저장소가 있는데 키체인 항목이 없으면 새 키를 만들지 않고 `KEY_MISSING`을 보여 준다.
-- [ ] 다른 키로 기존 저장소를 열면 `KEYSET_AUTH_FAILED`를 보여 주고 저장소 파일을 바꾸지 않는다.
-- [ ] 키는 명령줄 인자나 환경 변수로 전달되지 않는다.
+- [x] 저장소가 있는데 키체인 항목이 없으면 새 키를 만들지 않고 `KEY_MISSING`을 보여 준다.
+- [x] 다른 키로 기존 저장소를 열면 `KEYSET_AUTH_FAILED`를 보여 주고 저장소 파일을 바꾸지 않는다.
+- [x] 키는 명령줄 인자나 환경 변수로 전달되지 않는다.
 
 ## 체크포인트
 
@@ -39,18 +39,36 @@ links: []
   - 근거: `src-tauri/src/keystore.rs` 테스트 4개 통과 (`missing_key_with_existing_store_is_not_replaced`, `found_key_must_be_32_bytes`, `empty_store_file_counts_as_new`, `ephemeral_keys_are_random_and_32_bytes`). `sidecar.rs`의 `Process::spawn`은 `env_clear()` 후 `PATH`만 설정하고 인자는 고정, 키는 `init` 요청 본문으로만 보낸다.
 - [x] CP-03 저장소 화면이 경로, 키 위치, 오류 안내를 보여 준다
   - 근거: `app/src/features/store/store-view.tsx`, `text-flow.test.tsx` `shows the cause and a retry on the store screen` 통과 (`KEY_MISSING` 안내 후 다시 연결).
-- [ ] CP-04 사양과 ADR을 작성하고 독립 리뷰를 통과한다
+- [x] CP-04 사양과 ADR을 작성하고 독립 리뷰를 통과한다
+  - 근거: ADR 0003, `docs/specs/flows/sidecar-lifecycle.md`, `docs/specs/pages/keyset-store.md`. 독립 리뷰 2회 (`## 예외 케이스`).
 - [ ] CP-05 실제 키체인 첫 실행과 재실행 복원을 사람이 확인한다 (agent-work/manual-task/261128_008_visual-check.md CP-01, CP-04)
 
 ## 예외 케이스
 
-독립 리뷰 1회차(2026-11-28) 처리:
+독립 리뷰(2026-11-28, 2회) 처리:
 
 | 지적 | 처리 | 근거 |
 | --- | --- | --- |
 | [minor] `init` 직렬화 중 버퍼 재할당으로 base64 키 사본이 지워지지 않고 남음 | 수용. 최대 이스케이프 길이로 버퍼를 미리 잡아 재할당이 없게 했다 | `src-tauri/src/sidecar.rs` `init_line_is_written_without_reallocating` |
 | [확인 필요] 같은 식별자의 두 앱이 동시에 첫 실행하면 키체인 키를 서로 덮어씀 | 이월. 단일 인스턴스 처리를 에픽 백로그에 남기고 사양의 알려진 한계에 적었다 | `docs/specs/flows/sidecar-lifecycle.md` |
 
+## 검증
+
+2026-11-28, 저장소 루트에서 실행:
+
+| 명령 | 결과 |
+| --- | --- |
+| `uv run --project sidecar python -m unittest discover -s sidecar/tests` | 26개 통과 |
+| `uvx ruff@0.15.1 check sidecar`, `format --check` | 통과 |
+| `npm run check`, `npm --workspace app run build` | 통과 |
+| `npm test` | 15개 통과 (화면 흐름 9개는 실제 사이드카 사용) |
+| `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` | 통과 |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | 14개 통과 |
+| `VEILKIT_TEST_PROFILE=<임시> npm run dev` | 앱 시작 시 프로필(0700)·암호화 저장소(0600) 생성, 종료 후 사이드카 프로세스 없음 |
+
+실제 창 모습과 키체인 첫 실행·재실행은 에이전트 환경에 화면 캡처·입력 자동화 권한이 없어 [수동 확인](../../manual-task/261128_008_visual-check.md)으로 남겼다.
+
 ## 재개 메모
 
-- 2026-11-28 착수.
+- 2026-11-28 구현과 독립 리뷰 2회를 마쳤다. 남은 것은 실제 창·키체인 확인(agent-work/manual-task/261128_008_visual-check.md)이다. 그 결과로 열린 체크포인트와 완료 조건을 닫고 `--ready` 검사 후 `done`으로 옮긴다.
+- 완료 조건 중 체크하지 않은 항목은 실제 창·키체인 확인이 필요한 것이다. 체크한 화면 항목은 jsdom에서 실제 사이드카로 검증했다.

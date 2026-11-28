@@ -30,6 +30,7 @@ export function RestoreView({ ready, input, onInput, kindOf }: RestoreViewProps)
 
   async function restore(value: string, cancelled: () => boolean = () => false) {
     setInFlight(value);
+    setFailure((previous) => (previous?.input === value ? null : previous));
     try {
       const result = await rpc("restore_text", { text: value });
       if (!cancelled()) setOutcome({ input: value, value: result });

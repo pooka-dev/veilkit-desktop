@@ -35,6 +35,7 @@ export function MaskView({ ready, onMasked, onSendToRestore }: MaskViewProps) {
   const live = text.length <= LIVE_LIMIT;
 
   async function detect(value: string, cancelled: () => boolean = () => false) {
+    setDetectError((previous) => (previous?.input === value ? null : previous));
     try {
       const { matches } = await rpc("detect", { text: value });
       if (!cancelled()) setDetection({ input: value, value: matches });

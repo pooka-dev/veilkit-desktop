@@ -57,7 +57,7 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 
 - 오류 응답은 `{code, message, data: {name}}`이며 `message`는 고정 영문이다. 입력 텍스트를 인용하지 않는다.
 - 예상하지 못한 예외는 `INTERNAL`로 응답하고, 표준 오류에는 예외 종류 이름만 쓴다.
-- 표준 출력은 프로토콜 전용이다. 라이브러리 출력은 표준 오류로 보낸다.
+- 표준 출력은 프로토콜 전용이다. veilkit을 import하기 전에 표준 출력을 표준 오류로 돌려, import 중 출력도 프로토콜에 섞이지 않는다.
 - 텍스트 한도는 8 MiB 코드 포인트(`8 × 1024 × 1024`)이고, 한 줄 요청 한도는 32 MiB다.
 - 알 수 없는 매개변수가 있으면 `INVALID_PARAMS`로 거부한다.
 - 이미 있는 토큰은 `mask_text`가 바꾸지 않는다.
@@ -72,7 +72,7 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 | 두 키셋의 토큰이 섞임 | 모두 복원하고 각 값 위치를 정확히 돌려준다 | `test_two_keysets_restore_with_exact_spans` |
 | 키셋에 없는 번호, 저장소에 없는 키셋 | 토큰을 그대로 두고 `unresolved`에 이유와 함께 넣는다 | `test_reports_unknown_ordinal_missing_keyset_and_broken_tokens` |
 | 10자리 이상 서수 | 토큰으로 보지 않고 `malformed`로 알린다 | `test_overlong_ordinals_are_reported_as_malformed` |
-| 저장소에 없는 키셋 3,000개 | 선형 시간에 모두 `missing`으로 보고한다 (2026-11-28 테스트 전체 0.33초) | `test_many_missing_keysets_restore_in_linear_time` |
+| 저장소에 없는 키셋 2만 개 | 선형 시간에 모두 `missing`으로 보고한다 (2026-11-28 1.7초. 이전 제곱 시간 구현은 1만 개에 약 30초) | `test_many_missing_keysets_restore_in_linear_time` |
 | 다른 키로 기존 저장소를 엶 | `KEYSET_AUTH_FAILED`, 저장소 파일 바이트가 바뀌지 않는다 | `test_wrong_key_is_reported_and_store_is_left_unchanged` |
 | 32 MiB 넘는 한 줄 | 줄 끝까지 버리고 `id: null`의 `REQUEST_TOO_LARGE`를 돌려준 뒤 다음 줄을 처리한다 | `test_oversized_line_is_drained_and_rejected` |
 | 사이드카가 입력을 읽지 않는 동안 큰 요청이 쌓임 | 타임아웃 뒤 프로세스 락이 풀리고 두 호출 모두 끝난다 | `src-tauri/src/sidecar.rs` `timeout_recovers_while_a_large_request_is_blocked_on_the_pipe` |

@@ -9,6 +9,7 @@ import { SidecarBridge } from "@/test/sidecar-bridge";
 const harness = vi.hoisted(() => ({
   bridge: null as null | { rpc: (method: string, params: unknown) => Promise<unknown> },
   failWith: null as string | null,
+  failOnce: null as null | { method: string; code: string },
   copied: [] as string[],
 }));
 
@@ -18,6 +19,11 @@ vi.mock("@tauri-apps/api/core", () => ({
       return { state: "ready", error: null, store_path: "/tmp/keysets.sqlite3", key_source: "ephemeral" };
     }
     if (harness.failWith) throw { code: harness.failWith, message: "" };
+    if (harness.failOnce?.method === args?.method) {
+      const { code } = harness.failOnce!;
+      harness.failOnce = null;
+      throw { code, message: "" };
+    }
     return harness.bridge!.rpc(args!.method, args!.params);
   },
 }));
@@ -35,6 +41,7 @@ beforeAll(async () => {
 afterAll(() => bridge.stop());
 beforeEach(() => {
   harness.failWith = null;
+  harness.failOnce = null;
   harness.copied = [];
 });
 afterEach(cleanup);
@@ -183,6 +190,31 @@ describe("text restoring", () => {
 });
 
 describe("sidecar failures", () => {
+  it("clears a detection error once a retry succeeds", async () => {
+    const user = await renderReady();
+    harness.failOnce = { method: "detect", code: "SIDECAR_EXITED" };
+    await user.click(maskInput());
+    await user.paste("user@example.org");
+    await screen.findByText("탐지하지 못했습니다");
+    await user.click(screen.getByRole("button", { name: "다시 탐지" }));
+    await screen.findByText("탐지 1건");
+    expect(screen.queryByRole("button", { name: "다시 탐지" })).toBeNull();
+    expect(screen.queryByText(/응답 전에 종료됐습니다/)).toBeNull();
+  });
+
+  it("clears a restore error once a retry succeeds", async () => {
+    const user = await renderReady();
+    await user.click(screen.getByRole("radio", { name: "복원" }));
+    harness.failOnce = { method: "restore_text", code: "SIDECAR_TIMEOUT" };
+    await user.click(screen.getByRole("textbox", { name: "복원할 텍스트" }));
+    await user.paste("토큰 없는 문장");
+    await screen.findByText(/제시간에 응답하지 않았습니다/);
+    await user.click(screen.getByRole("button", { name: "다시 시도" }));
+    await screen.findByText("토큰을 찾지 못해 입력을 그대로 보여 줍니다");
+    expect(screen.queryByRole("button", { name: "다시 시도" })).toBeNull();
+    expect(screen.queryByText(/제시간에 응답하지 않았습니다/)).toBeNull();
+  });
+
   it("shows the cause and a retry on the store screen", async () => {
     harness.failWith = "KEY_MISSING";
     const user = userEvent.setup();
