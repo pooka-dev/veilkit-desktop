@@ -1,0 +1,17 @@
+{
+  "name": "veilkit-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "workspaces": ["app"],
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "check": "npm --workspace app run check",
+    "test": "npm --workspace app run test"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}

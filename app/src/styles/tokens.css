@@ -1,0 +1,125 @@
+/*
+ * Design tokens adapted from pooka (frontend/src/app/globals.css).
+ * Copyright (c) 2026 pooka contributors. MIT License. See THIRD_PARTY_NOTICES.md.
+ * Fonts are bundled through fontsource so the app never fetches them.
+ */
+
+@theme {
+  --brand-h: 250;
+  --brand-c: 0.2;
+  --brand-l: 65%;
+  --color-brand: oklch(var(--brand-l) var(--brand-c) var(--brand-h));
+  --color-brand-foreground: oklch(98% 0 0);
+
+  --color-background: oklch(96% 0.005 90);
+  --color-foreground: oklch(15% 0 0);
+  --color-card: oklch(100% 0 0);
+  --color-card-foreground: oklch(15% 0 0);
+  --color-popover: oklch(100% 0 0);
+  --color-popover-foreground: oklch(15% 0 0);
+  --color-primary: oklch(15% 0 0);
+  --color-primary-foreground: oklch(98% 0 0);
+  --color-secondary: oklch(93% 0.005 90);
+  --color-secondary-foreground: oklch(20% 0 0);
+  --color-muted: oklch(93% 0.005 90);
+  --color-muted-foreground: oklch(45% 0 0);
+  --color-accent: oklch(93% 0.005 90);
+  --color-accent-foreground: oklch(20% 0 0);
+  --color-destructive: oklch(52% 0.2 27);
+  --color-destructive-foreground: oklch(98.5% 0 0);
+  --color-border: oklch(88% 0.005 90);
+  --color-input: #77716c;
+  /* Focus and links stay fixed when the brand changes. */
+  --color-ring: #2548a4;
+  --color-link: #2548a4;
+  --color-scrim: rgb(11 11 11 / 0.24);
+
+  --color-status-warning: #7a4b11;
+  --color-status-danger: #9f2d30;
+  --color-status-success: #225e45;
+
+  /* Control heights: compact 28, control 32, decision 36, bar 40 */
+  --spacing-control-compact: 1.75rem;
+  --spacing-control: 2rem;
+  --spacing-control-decision: 2.25rem;
+  --spacing-bar: 2.5rem;
+
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--font-weight: 600;
+  --text-title--letter-spacing: -0.02em;
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  --text-heading--letter-spacing: -0.02em;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+
+  /* Floating layers only; attached panes have no shadow. */
+  --shadow-raised: 0 1px 2px rgb(11 11 11 / 0.08), 0 0 0 1px rgb(11 11 11 / 0.04);
+  --shadow-menu: 0 8px 24px rgb(11 11 11 / 0.08), 0 1px 4px rgb(11 11 11 / 0.06);
+
+  --radius-card: 0.5rem;
+  --radius-pill: 999px;
+
+  --font-display: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-body: "Inter Variable", system-ui, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+}
+
+@theme inline {
+  --color-workspace-divider: color-mix(in oklab, var(--color-border) 72%, var(--color-background));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --color-background: oklch(8% 0.005 90);
+    --color-foreground: oklch(95% 0.005 90);
+    --color-card: oklch(23% 0.005 90);
+    --color-card-foreground: oklch(95% 0.005 90);
+    --color-popover: oklch(23% 0.005 90);
+    --color-popover-foreground: oklch(95% 0.005 90);
+    --color-primary: oklch(95% 0 0);
+    --color-primary-foreground: oklch(8% 0.005 90);
+    --color-secondary: oklch(27% 0.005 90);
+    --color-secondary-foreground: oklch(95% 0 0);
+    --color-muted: oklch(27% 0.005 90);
+    --color-muted-foreground: oklch(63% 0.005 90);
+    --color-accent: oklch(29% 0.005 90);
+    --color-accent-foreground: oklch(95% 0 0);
+    --color-destructive: oklch(70% 0.16 25);
+    --color-destructive-foreground: oklch(20% 0.04 27);
+    --color-border: oklch(36% 0.005 90);
+    --color-input: #8c8886;
+    --color-status-warning: #ffd091;
+    --color-status-danger: #ffb2b0;
+    --color-status-success: #98d6b2;
+    --color-ring: #9ab6fe;
+    --color-link: #9ab6fe;
+    --color-scrim: rgb(0 0 0 / 0.56);
+    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.3);
+  }
+}
+
+@utility workspace-toolbar {
+  position: relative;
+  isolation: isolate;
+  min-block-size: var(--spacing-bar);
+  padding-block: var(--spacing);
+
+  &::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset-inline: 0;
+    inset-block-end: 0;
+    border-block-end: 1px solid var(--color-workspace-divider);
+    pointer-events: none;
+  }
+}

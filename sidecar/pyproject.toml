@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "veilkit-sidecar"
+version = "0.1.0"
+description = "JSON-RPC sidecar that runs veilkit for Veilkit Desktop"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["veilkit[encryption]"]
+
+[tool.uv.sources]
+veilkit = { path = "../../veilkit-oss/packages/veilkit", editable = true }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]

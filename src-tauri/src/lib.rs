@@ -1,0 +1,26 @@
+mod commands;
+mod error;
+mod keystore;
+mod profile;
+mod sidecar;
+
+use tauri::Manager;
+
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_clipboard_manager::init())
+        .setup(|app| {
+            let identifier = app.config().identifier.clone();
+            let profile = profile::Profile::resolve(app.handle(), &identifier)?;
+            app.manage(sidecar::Sidecar::new(profile));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![commands::rpc, commands::app_status])
+        .build(tauri::generate_context!())
+        .expect("failed to build the Veilkit app")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<sidecar::Sidecar>().shutdown();
+            }
+        });
+}
