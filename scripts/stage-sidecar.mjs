@@ -33,7 +33,7 @@ try {
     throw new Error("Bundled Python packages must be installed inside the bundle");
   }
   const requirements = join(staging, "requirements.txt");
-  execFileSync("uv", ["export", "--project", sidecar, "--locked", "--no-emit-local", "--no-dev", "-o", requirements],
+  execFileSync("uv", ["export", "--project", sidecar, "--locked", "--extra", "files", "--no-emit-local", "--no-dev", "-o", requirements],
     { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
   run("uv", ["pip", "install", "--python", interpreter, "--target", target,
     "--require-hashes", "--only-binary", ":all:", "-r", requirements]);
@@ -54,8 +54,14 @@ try {
   if (wheels.length !== 2) throw new Error("Expected one wheel each for veilkit and the sidecar");
   run("uv", ["pip", "install", "--python", interpreter, "--target", target, "--no-deps",
     ...wheels.map((name) => join(wheelDir, name))]);
+  run("sh", [join(root, "scripts/build-file-formats.sh"), "--target", interpreter, target]);
 
-  run(interpreter, ["-I", "-B", "-c", "import cryptography, veilkit, veilkit_sidecar"]);
+  run(interpreter, ["-I", "-B", "-c", [
+    "import cryptography, veilkit",
+    "from veilkit_sidecar.files import file_capabilities",
+    "available = file_capabilities()",
+    "assert all(available[name] for name in ('docx', 'hwpx', 'xlsx', 'csv', 'markdown'))",
+  ].join("\n")]);
   rmSync(destination, { recursive: true, force: true });
   renameSync(bundle, destination);
 } finally {

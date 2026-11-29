@@ -72,7 +72,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopenin
 
 ## 로컬 설치본 빌드
 
-Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
+Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트·파일 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
 
 ## 구조
 
