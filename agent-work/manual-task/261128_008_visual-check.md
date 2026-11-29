@@ -5,7 +5,7 @@ task: "텍스트 작업대와 키체인 첫 실행을 실제 앱 창에서 확�
 status: in-progress
 owner: "저장소 관리자"
 related-code: [app/src/, src-tauri/src/keystore.rs]
-links: [agent-work/2611-veilkit-desktop/done/261128_001_scaffold.md, agent-work/2611-veilkit-desktop/done/261128_002_keyset-store.md, agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md, agent-work/2611-veilkit-desktop/progress/261128_004_text-restore.md]
+links: [agent-work/2611-veilkit-desktop/done/261128_001_scaffold.md, agent-work/2611-veilkit-desktop/done/261128_002_keyset-store.md, agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md, agent-work/2611-veilkit-desktop/done/261128_004_text-restore.md]
 ---
 
 # 텍스트 작업대와 키체인 첫 실행을 실제 앱 창에서 확인
