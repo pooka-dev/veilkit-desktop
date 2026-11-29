@@ -5,8 +5,8 @@ task: "텍스트 가리기용 세션 사전"
 epic: "2611-veilkit-desktop"
 status: progress
 related-code: [app/src/features/text/, sidecar/src/veilkit_sidecar/methods.py]
-spec: [docs/specs/pages/text-workbench.md, docs/specs/modules/sidecar-rpc.md]
-adr: pending
+spec: [docs/specs/pages/text-workbench.md, docs/specs/modules/sidecar-rpc.md, docs/specs/flows/sidecar-lifecycle.md]
+adr: "0005"
 review: pending
 links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
 ---
@@ -33,10 +33,11 @@ links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
 
 - [x] CP-01 공개 API와 선택 의존성으로 합성 단어 탐지·가리기·복원을 확인한다
   - 근거: `uv run --project sidecar --locked --extra files --with 'pyahocorasick>=2.3.1,<3' python -c …`로 선택 의존성 2.3.1에서 확인했다. 사전 없이 탐지되지 않는 합성 단어를 `DictionaryMatcher`로 `DICTIONARY` 위치에 얻고, 이메일과 함께 가린 뒤 임시 암호화 저장소에서 정확히 복원했다.
-- [ ] CP-02 텍스트 RPC와 편집 컨트롤을 연결하고 잘못된 목록을 검사한다
+- [x] CP-02 텍스트 RPC와 편집 컨트롤을 연결하고 잘못된 목록을 검사한다
+  - 근거: `detect`·`mask_text`와 세션 사전 편집을 연결했다. `uv run --project sidecar --locked --extra files --no-sync python -m unittest discover -s sidecar/tests` 43개 통과. 잘못된 목록과 의존성 누락의 고정 오류, UTF-16 위치, 기존 토큰 보호를 확인했다. `npm run check`, 기존 화면 테스트 18개와 Ruff 검사 통과.
 - [ ] CP-03 실제 사이드카를 쓰는 화면 테스트, 사양과 독립 리뷰를 마무리한다
 
 ## 재개 메모
 
-- 2026-11-30 P1 후보 중 사전 연결을 시작했다. 기존 로컬 텍스트 경로의 공개 API를 재사용하고 OS 권한이나 저장소 형식 변경 없이 범위를 시작할 수 있다.
-- 다음 단계는 CP-02다. 평상시 사이드카 환경에는 `ahocorasick`이 없어서, 선택 의존성 활성화와 화면 미설치 상태를 함께 다룬다.
+- 다음 단계는 CP-03이다. 실제 사이드카 화면 테스트와 잠금된 Rust 검사를 실행하고 독립 리뷰를 받는다.
+- veilkit 011 이행 시 `analyze_text` 후보의 원문 범위와 `apply_text_review` 결과의 `source_*`·`output_*` 범위를 각각 원문·출력 기준 UTF-16으로 변환한다. `DictionaryMatcher` 경로의 후보는 `kind: DICTIONARY`, `sources: ("builtin",)`이므로 출처를 종류로 바꾸지 않는다. 일반 규칙과 겹치는 사전 단어는 병합 뒤 별도 출처로 보존되지 않는다.

@@ -5,11 +5,13 @@ import binascii
 import importlib.metadata
 import importlib.util
 import platform
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
 
 from veilkit import (
+    DictionaryMatcher,
     KeysetAuthenticationError,
     KeysetNotFoundError,
     SQLiteKeysetStore,
@@ -25,6 +27,9 @@ from .offsets import utf16_offsets
 from .tokens import TOKEN, find_malformed, shield, unshield
 
 MAX_TEXT_CHARS = 8 * 1024 * 1024
+MAX_DICTIONARY_TERMS = 100
+MAX_DICTIONARY_TERM_CHARS = 128
+_INVALID_TERM_CHARS = re.compile(r"[\r\n\ud800-\udfff]")
 Params = dict[str, Any]
 
 
@@ -47,9 +52,46 @@ def _installed(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
-def _shielded(text: str) -> tuple[str, list[str], str]:
+def _dictionary_input(params: Params) -> tuple[str, list[str]]:
+    params = params.copy()
+    raw = params.pop("dictionary", [])
+    text = _text(params)
+    if not isinstance(raw, list):
+        raise RpcError("INVALID_DICTIONARY")
+    terms: dict[str, None] = {}
+    for term in raw:
+        if not isinstance(term, str) or _INVALID_TERM_CHARS.search(term):
+            raise RpcError("INVALID_DICTIONARY")
+        term = term.strip()
+        if len(term) > MAX_DICTIONARY_TERM_CHARS:
+            raise RpcError("INVALID_DICTIONARY")
+        if term:
+            terms[term] = None
+            if len(terms) > MAX_DICTIONARY_TERMS:
+                raise RpcError("INVALID_DICTIONARY")
+    return text, list(terms)
+
+
+def _dictionary_matcher(terms: list[str]) -> DictionaryMatcher | None:
+    if not terms:
+        return None
     try:
-        return shield(text)
+        return DictionaryMatcher(terms)
+    except ImportError:
+        raise RpcError("DICTIONARY_UNAVAILABLE") from None
+
+
+def _dictionary_available() -> bool:
+    try:
+        DictionaryMatcher(())
+    except ImportError:
+        return False
+    return True
+
+
+def _shielded(text: str, terms: list[str]) -> tuple[str, list[str], str]:
+    try:
+        return shield(text, excluded="".join(terms))
     except ValueError:
         raise RpcError("INVALID_PARAMS") from None
 
@@ -130,7 +172,7 @@ class Session:
             },
             "features": {
                 "encryption": _installed("cryptography"),
-                "dictionary": _installed("ahocorasick"),
+                "dictionary": _dictionary_available(),
                 "korean_polish": _installed("kiwipiepy"),
                 "rocksdb": _installed("rocksdict"),
             },
@@ -150,24 +192,26 @@ class Session:
         return files.restore_file(self._require_store(), source, target, options, keyset_id, identity, expected_sha256)
 
     def detect(self, params: Params) -> dict[str, Any]:
-        text = _text(params)
-        shielded, _, _ = _shielded(text)
+        text, terms = _dictionary_input(params)
+        dictionary = _dictionary_matcher(terms)
+        shielded, _, _ = _shielded(text, terms)
         to16 = utf16_offsets(text)
         return {
             "matches": [
                 {"start": to16(match.start), "end": to16(match.end), "kind": match.kind}
-                for match in detect_pii(shielded)
+                for match in detect_pii(shielded, dictionary=dictionary)
             ]
         }
 
     def mask_text(self, params: Params) -> dict[str, Any]:
-        text = _text(params)
+        text, terms = _dictionary_input(params)
         store = self._require_store()
-        shielded, existing, marker = _shielded(text)
-        matches = detect_pii(shielded)
+        dictionary = _dictionary_matcher(terms)
+        shielded, existing, marker = _shielded(text, terms)
+        matches = detect_pii(shielded, dictionary=dictionary)
         if not matches:
             return {"text": text, "keyset_id": None, "spans": [], "verified": None}
-        masked = pseudonymize(shielded, store)
+        masked = pseudonymize(shielded, store, dictionary=dictionary)
         try:
             output = unshield(masked.text, existing, marker)
         except ValueError:

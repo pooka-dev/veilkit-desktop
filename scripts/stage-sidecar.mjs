@@ -65,6 +65,7 @@ try {
   run(interpreter, ["-I", "-B", "-c", [
     "import cryptography, veilkit",
     "from veilkit_sidecar.files import file_capabilities",
+    "veilkit.DictionaryMatcher(('synthetic',))",
     "available = file_capabilities()",
     "assert all(available[name] for name in ('docx', 'hwpx', 'xlsx', 'csv', 'markdown'))",
   ].join("\n")]);

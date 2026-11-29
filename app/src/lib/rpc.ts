@@ -36,10 +36,12 @@ export type AppStatus = {
 };
 export type AppError = { code: string; message: string };
 
+export type MaskInput = { text: string; dictionary?: readonly string[] };
+
 type Methods = {
   capabilities: { params: Record<string, never>; result: Capabilities };
-  detect: { params: { text: string }; result: { matches: Match[] } };
-  mask_text: { params: { text: string }; result: MaskResult };
+  detect: { params: MaskInput; result: { matches: Match[] } };
+  mask_text: { params: MaskInput; result: MaskResult };
   restore_text: { params: { text: string }; result: RestoreResult };
 };
 
@@ -76,6 +78,9 @@ export async function rpc<M extends keyof Methods>(
 ): Promise<Methods[M]["result"]> {
   if (Object.values(params).some((value) => typeof value === "string" && !isWellFormed(value))) {
     throw { code: "MALFORMED_TEXT", message: "" } satisfies AppError;
+  }
+  if ("dictionary" in params && params.dictionary?.some((term) => !isWellFormed(term))) {
+    throw { code: "INVALID_DICTIONARY", message: "" } satisfies AppError;
   }
   try {
     return await invoke<Methods[M]["result"]>("rpc", { method, params });

@@ -59,7 +59,12 @@ export function App() {
         </nav>
         <main className="min-h-0 min-w-0">
           <div hidden={screen !== "text" || direction !== "mask"} className="h-full">
-            <MaskView ready={ready} onMasked={remember} onSendToRestore={sendToRestore} />
+            <MaskView
+              ready={ready}
+              dictionaryAvailable={ready ? sidecar.capabilities?.features.dictionary ?? false : null}
+              onMasked={remember}
+              onSendToRestore={sendToRestore}
+            />
           </div>
           <div hidden={screen !== "text" || direction !== "restore"} className="h-full">
             <RestoreView ready={ready} input={restoreInput} onInput={setRestoreInput} kindOf={kindOf} />

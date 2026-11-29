@@ -24,5 +24,5 @@
 
 ## 영향
 
-- 설치본은 Office extras와 CSV·Markdown용 네이티브 휠을 함께 넣는다. 선택형 XLSX umya 엔진은 개발 환경에 해당 휠이 설치된 경우 사용할 수 있다.
+- 설치본은 세션 사전의 `pyahocorasick` 의존성, Office extras와 CSV·Markdown용 네이티브 휠을 함께 넣는다. 선택형 XLSX umya 엔진은 개발 환경에 해당 휠이 설치된 경우 사용할 수 있다.
 - 릴리스가 사용하는 veilkit 소스는 빌드 시점의 형제 체크아웃이다. CI나 배포 빌드에서 어떤 커밋을 가져올지는 작업에 남겨 둔다.

@@ -21,6 +21,8 @@ _CATALOG = {
     "FILE_ROUND_TRIP_FAILED": (-32012, "The document could not be restored exactly."),
     "FILE_KEYSET_MISSING": (-32013, "The keyset for this document could not be found."),
     "FILE_HASH_MISMATCH": (-32014, "The file does not match its recorded checksum."),
+    "INVALID_DICTIONARY": (-32015, "The session dictionary is invalid."),
+    "DICTIONARY_UNAVAILABLE": (-32016, "The session dictionary dependency is unavailable."),
 }
 
 

@@ -32,16 +32,17 @@ def find_malformed(text: str, exclude: list[tuple[int, int]]) -> list[tuple[int,
     return found
 
 
-def shield(text: str) -> tuple[str, list[str], str]:
+def shield(text: str, *, excluded: str = "") -> tuple[str, list[str], str]:
     """Hide existing tokens behind same-length runs of an unused private-use character.
 
     Detection rules never match these characters, so digits inside an existing keyset ID are not
     masked again, and keyword distances stay the same as in the original text.
+    Exclude dictionary characters as well so literal matching cannot alter a shielded token.
     """
     tokens = [match[0] for match in TOKEN.finditer(text)]
     if not tokens:
         return text, [], ""
-    marker = next((chr(code) for code in _MARKERS if chr(code) not in text), None)
+    marker = next((chr(code) for code in _MARKERS if chr(code) not in excluded and chr(code) not in text), None)
     if marker is None:
         raise ValueError("No private-use character is free in this text")
     return TOKEN.sub(lambda match: marker * len(match[0]), text), tokens, marker

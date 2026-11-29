@@ -3,7 +3,7 @@ entity: module
 name: "sidecar-rpc"
 code: [sidecar/src/veilkit_sidecar/, src-tauri/src/commands.rs, src-tauri/src/sidecar.rs, src-tauri/src/files.rs, app/src/lib/rpc.ts]
 updated: "2026-11-30"
-refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore, 261128_005_file-workbench, 261128_006_bulk"
+refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore, 261128_005_file-workbench, 261128_006_bulk, 261130_004_session-dictionary"
 ---
 
 # 사이드카 JSON-RPC 계약
@@ -12,7 +12,7 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 
 ## 공개 계약
 
-모든 위치(`start`, `end`)는 결과 문자열의 UTF-16 코드 단위 오프셋이다. 화면은 `text.slice(start, end)`로 바로 자를 수 있다.
+모든 위치(`start`, `end`)는 UTF-16 코드 단위 오프셋이다. `detect`는 입력 문자열, `mask_text`와 `restore_text`는 각 결과 문자열을 기준으로 한다.
 
 토큰은 veilkit 출력 형식 `[[veilkit:<32자리 소문자 hex>:<서수>]]`이다. 이 앱은 서수가 9자리 이하인 토큰만 토큰으로 인식한다.
 
@@ -20,9 +20,11 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 | --- | --- | --- | --- |
 | `init` (셸 전용) | `key`: 32바이트 base64, `store`: 절대 경로. 세션당 한 번 | `{store, created, encryption: "AES-256-GCM"}`. 파일이 없거나 비어 있으면 새 암호화 저장소를 만든다. | `INVALID_PARAMS`, `ALREADY_INITIALIZED`, `KEYSET_AUTH_FAILED`, `STORE_UNAVAILABLE` |
 | `capabilities` | 없음. `init` 전에도 호출 가능 | veilkit·Python 버전, `store_open`, `limits.text_chars`, `limits.file_bytes`, 형식별·기능별 설치 여부 | `INVALID_PARAMS` |
-| `detect` | `text` | `matches: [{start, end, kind}]` 오름차순, 겹치지 않음. 입력에 이미 있는 토큰 안은 탐지하지 않는다. 키셋을 쓰지 않는다. | `INVALID_PARAMS`, `INPUT_TOO_LARGE` |
-| `mask_text` | `text`, `init` 완료 | `{text, keyset_id, verified, spans: [{start, end, ordinal, kind}]}`. 입력에 이미 있는 토큰은 그대로 두고 그 밖의 탐지값만 새 키셋으로 가린다. `verified`는 이번 키셋만 복원했을 때 입력과 같은지다. 탐지 0건이면 `keyset_id: null`, `verified: null`이고 키셋을 쓰지 않는다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INTERNAL` |
+| `detect` | `text`, 선택 `dictionary` | `matches: [{start, end, kind}]` 오름차순, 겹치지 않음. 입력에 이미 있는 토큰 안은 탐지하지 않는다. 키셋을 쓰지 않는다. | `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE` |
+| `mask_text` | `text`, 선택 `dictionary`, `init` 완료 | `{text, keyset_id, verified, spans: [{start, end, ordinal, kind}]}`. 입력에 이미 있는 토큰은 그대로 두고 그 밖의 탐지값만 새 키셋으로 가린다. `verified`는 이번 키셋만 복원했을 때 입력과 같은지다. 탐지 0건이면 `keyset_id: null`, `verified: null`이고 키셋을 쓰지 않는다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE`, `INTERNAL` |
 | `restore_text` | `text`, `init` 완료 | `{text, keysets, restored, unresolved, malformed}` (아래). 모든 키셋을 한 번에 복원하며 키셋을 읽기만 한다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INTERNAL` |
+
+선택 필드 `dictionary`는 요청에만 적용하는 문자열 배열이다. 항목 앞뒤 공백을 제거하고 빈 항목과 중복을 제외한다. CR·LF·짝이 맞지 않는 서로게이트, 128 유니코드 코드 포인트 초과, 서로 다른 항목 100개 초과 또는 잘못된 배열 형태는 `INVALID_DICTIONARY`로 거부한다. 대소문자를 구분해 문자열 일부에서도 리터럴을 찾는다. 탐지 유형은 `DICTIONARY`이며 다른 규칙과 겹칠 때는 veilkit의 유형 우선순위와 범위 병합을 따른다. `capabilities.features.dictionary`가 `false`인 환경에서 비어 있지 않은 사전은 `DICTIONARY_UNAVAILABLE`로 실패한다. 생략하거나 빈 목록을 보내면 일반 규칙만 적용한다. 사이드카에는 사전 목록을 저장하지 않으며, 가린 값의 복원에는 사전이 필요 없다.
 
 `restore_text` 결과:
 
@@ -67,8 +69,8 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 
 1. 셸은 요청 번호를 붙인 한 줄을 쓰기 전용 스레드의 대기열에 넣는다. 읽기 스레드가 응답 번호로 기다리는 호출에 결과를 돌려준다.
 2. 사이드카는 요청을 받은 순서대로 하나씩 처리한다.
-3. `detect`·`mask_text`는 먼저 입력의 올바른 토큰을 같은 길이의 사용하지 않는 사용자 영역 문자(U+E000–U+F8FF)로 바꾼다. 이 문자는 어떤 탐지 규칙에도 맞지 않고, 길이가 같아 키워드 거리와 위치가 원문과 같다.
-4. `mask_text`는 바꾼 텍스트에서 `detect_pii`로 위치와 종류를 얻고 `pseudonymize`를 호출한 뒤 표식을 원래 토큰으로 되돌린다. 두 veilkit 함수가 같은 탐지 결과를 같은 순서로 치환하므로 출력 토큰과 종류를 순서대로 짝짓는다. 이어서 `restore(출력, 새 keyset_id)`로 입력과 비교해 `verified`를 정한다.
+3. `detect`·`mask_text`는 먼저 입력의 올바른 토큰을 같은 길이의 사용자 영역 문자(U+E000–U+F8FF)로 바꾼다. 원문과 사전 단어에 없는 문자를 선택하므로 기존 토큰을 가리지 않고, 키워드 거리와 위치가 원문과 같다.
+4. `mask_text`는 바꾼 텍스트에서 `detect_pii`로 위치와 종류를 얻고 `pseudonymize`를 호출한 뒤 표식을 원래 토큰으로 되돌린다. 요청에 사전 단어가 있으면 같은 `DictionaryMatcher`를 두 함수에 쓴다. 출력 토큰과 탐지 종류를 순서대로 짝지은 뒤 `restore(출력, 새 keyset_id)`로 입력과 비교해 `verified`를 정한다.
 5. `restore_text`는 키셋마다 필요한 서수의 토큰만 이어 붙인 짧은 텍스트로 `restore_with_spans`를 호출해 원문을 얻는다. 그 뒤 입력을 한 번 훑으며 토큰을 바꾼다. 복원한 값 안의 토큰 모양 문자열은 다시 복원하지 않는다. 이는 veilkit `restore`의 한 번 처리 의미와 같다.
 
 ## 규칙 · 불변조건
@@ -86,6 +88,8 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 | 조건 | 동작 | 근거 |
 | --- | --- | --- |
 | 이모지 같은 보조 평면 문자가 앞에 있음 | 위치를 UTF-16으로 변환해 화면 강조가 맞다 | `sidecar/tests/test_text.py` `test_offsets_are_utf16_after_astral_characters`, `app/src/features/text/text-flow.test.tsx` |
+| 기존 토큰과 사전 단어가 섞임 | 토큰과 토큰을 가리는 표식은 사전 탐지에 걸리지 않는다 | `test_dictionary_cannot_touch_existing_tokens_or_their_shield` |
+| 잘못된 사전 또는 선택 의존성 누락 | 고정 오류를 반환하고 저장소에 쓰지 않는다 | `test_rejects_invalid_dictionary_without_writing_or_echoing_terms`, `test_missing_optional_dependency_is_reported_only_for_nonempty_dictionary` |
 | 이미 가린 텍스트를 다시 가림 | 기존 토큰은 글자 그대로 두고 새 탐지값만 번호를 매긴다. 기존 키셋 ID 안의 숫자(카드 번호 모양, `계좌` 키워드 뒤)도 탐지하지 않는다. `verified`는 `true`다 | `test_existing_tokens_from_other_keysets_are_not_counted`, `test_digits_inside_existing_keyset_ids_are_never_masked`, `test_keyword_distance_is_unchanged_by_shielding` |
 | 두 키셋의 토큰이 섞임 | 모두 복원하고 각 값 위치를 정확히 돌려준다 | `test_two_keysets_restore_with_exact_spans` |
 | 키셋에 없는 번호, 저장소에 없는 키셋 | 토큰을 그대로 두고 `unresolved`에 이유와 함께 넣는다 | `test_reports_unknown_ordinal_missing_keyset_and_broken_tokens` |
@@ -109,7 +113,7 @@ veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할
 
 ## 의존
 
-- veilkit `[encryption]` (`cryptography`), 로컬 `../veilkit-oss/packages/veilkit` 편집 가능 설치
+- veilkit `[dictionary,encryption]` (`pyahocorasick`, `cryptography`), 로컬 `../veilkit-oss/packages/veilkit` 편집 가능 설치
 - Python 3.12, `-I -X utf8` 실행
 
 ## 근거

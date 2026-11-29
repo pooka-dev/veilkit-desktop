@@ -14,6 +14,8 @@ const MESSAGES: Record<string, string> = {
   SIDECAR_TIMEOUT: "veilkit 사이드카가 제시간에 응답하지 않았습니다. 다시 시도하면 새로 시작합니다.",
   SIDECAR_PROTOCOL: "veilkit 사이드카의 응답을 읽지 못해 다시 시작합니다. 다시 시도하세요.",
   MALFORMED_TEXT: "텍스트에 짝이 맞지 않는 문자(서로게이트)가 있어 처리할 수 없습니다.",
+  INVALID_DICTIONARY: "사전 목록을 확인하세요. 한 줄에 최대 128자, 서로 다른 단어는 최대 100개입니다.",
+  DICTIONARY_UNAVAILABLE: "이 설치 환경에는 사전에 필요한 구성 요소가 없습니다.",
   IPC_REJECTED: "앱이 요청을 전달하지 못했습니다.",
   INPUT_TOO_LARGE: "텍스트가 입력 한도를 넘습니다.",
   FILE_BUSY: "열려 있는 파일 작업이 끝난 뒤 다시 시도하세요.",

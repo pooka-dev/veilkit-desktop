@@ -3,7 +3,7 @@ entity: flow
 name: "sidecar-lifecycle"
 code: [src-tauri/src/sidecar.rs, src-tauri/src/keystore.rs, src-tauri/src/profile.rs, src-tauri/src/lib.rs, app/src/lib/useSidecar.ts, scripts/stage-sidecar.mjs]
 updated: "2026-11-30"
-refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging"
+refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 261130_004_session-dictionary"
 ---
 
 # 사이드카 시작·재시작과 키셋 저장소 열기
@@ -43,7 +43,7 @@ refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging"
 - 응답이 120초를 넘으면 `SIDECAR_TIMEOUT`을 돌려주고, 그 프로세스가 아직 현재 프로세스라면 종료한다. 같은 프로세스를 기다리던 다른 호출은 `SIDECAR_EXITED`를 받는다. 다음 호출에서 새로 시작한다.
 - 해석할 수 없는 응답 줄이 오면 기다리던 호출은 즉시 `SIDECAR_PROTOCOL`을 받고, 다음 호출에서 프로세스를 바꾼다.
 - 릴리스 빌드에서 리소스의 실행 파일을 찾을 수 없으면 프로필 준비와 키체인 접근 전에 `SIDECAR_NOT_BUNDLED`로 실패한다.
-- 릴리스 리소스에는 암호화 의존성과 DOCX·HWPX·XLSX·CSV·Markdown 어댑터를 넣는다. 관리 인터프리터의 전역 패키지를 복사하지 않고, 번들 준비 중 다섯 형식을 확인한다.
+- 릴리스 리소스에는 암호화·텍스트 사전 의존성과 DOCX·HWPX·XLSX·CSV·Markdown 어댑터를 넣는다. 관리 인터프리터의 전역 패키지를 복사하지 않고, 번들 준비 중 사전 생성과 다섯 형식의 지원 여부를 확인한다.
 
 ## 예외 케이스
 

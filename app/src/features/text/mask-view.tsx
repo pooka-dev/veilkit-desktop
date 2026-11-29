@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, LoaderCircle } from "lucide-react";
 import { EmptyState, Pane } from "@/components/pane";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { describeError } from "@/lib/errors";
 import { rpc, toAppError, type AppError, type Match, type MaskResult } from "@/lib/rpc";
 import sample from "@/samples/sample-ko.txt?raw";
+import { DictionaryEditor } from "./dictionary-editor";
 import { HighlightEditor, type Highlight } from "./highlight-editor";
 import { KindSummary, MaskedText } from "./rendered-text";
 import { INPUT_PANE, Workbench } from "./workbench";
@@ -15,62 +16,77 @@ import { INPUT_PANE, Workbench } from "./workbench";
 /** Above this length, typing no longer triggers detection. Detection of ~1 MiB takes up to ~33 ms. */
 const LIVE_LIMIT = 1_000_000;
 
-/** Results and errors remember the input they belong to, so nothing stale is shown for a different input. */
-type ForInput<T> = { input: string; value: T };
+type Input = { text: string; dictionary: readonly string[] };
+type ForInput<T> = { input: Input; value: T };
+
+function sameInput(previous: Input | undefined, current: Input): boolean {
+  return previous?.text === current.text && previous.dictionary === current.dictionary;
+}
 
 type MaskViewProps = {
   ready: boolean;
+  dictionaryAvailable: boolean | null;
   onMasked: (result: MaskResult) => void;
   onSendToRestore: (text: string) => void;
 };
 
-export function MaskView({ ready, onMasked, onSendToRestore }: MaskViewProps) {
+export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore }: MaskViewProps) {
   const [text, setText] = useState("");
+  const [dictionary, setDictionary] = useState<readonly string[]>([]);
   const [detection, setDetection] = useState<ForInput<Match[]> | null>(null);
   const [detectError, setDetectError] = useState<ForInput<AppError> | null>(null);
   const [outcome, setOutcome] = useState<ForInput<MaskResult> | null>(null);
   const [maskError, setMaskError] = useState<ForInput<AppError> | null>(null);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"chips" | "raw">("chips");
+  const latestDetection = useRef(0);
+  const input = useMemo<Input>(() => ({ text, dictionary }), [text, dictionary]);
   const live = text.length <= LIVE_LIMIT;
 
-  async function detect(value: string, cancelled: () => boolean = () => false) {
-    setDetectError((previous) => (previous?.input === value ? null : previous));
+  const detect = useCallback(async (input: Input, cancelled: () => boolean = () => false) => {
+    const request = ++latestDetection.current;
+    setDetectError(null);
     try {
-      const { matches } = await rpc("detect", { text: value });
-      if (!cancelled()) setDetection({ input: value, value: matches });
+      const { matches } = await rpc("detect", input);
+      if (!cancelled() && request === latestDetection.current) setDetection({ input, value: matches });
     } catch (error) {
-      if (!cancelled()) setDetectError({ input: value, value: toAppError(error) });
+      if (!cancelled() && request === latestDetection.current) setDetectError({ input, value: toAppError(error) });
     }
-  }
+  }, []);
 
   useEffect(() => {
-    if (!ready || !live || !text) return;
+    if (!ready || !live || !input.text) return;
     let cancelled = false;
-    const timer = setTimeout(() => void detect(text, () => cancelled), 150);
+    const timer = setTimeout(() => void detect(input, () => cancelled), 150);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [text, ready, live]);
+  }, [input, detect, ready, live]);
 
-  const detected = text !== "" && detection?.input === text;
-  const failed = detectError?.input === text ? detectError.value : null;
+  const detected = text !== "" && sameInput(detection?.input, input);
+  const failed = detectError && sameInput(detectError.input, input) ? detectError.value : null;
   const waiting = text !== "" && ready && live && !detected && !failed;
   // While a live request is on its way, keep the previous highlights instead of flashing them off.
-  const matches = detected || waiting ? (detection?.value ?? []) : [];
+  const matches = (detected || waiting) && detection?.input.dictionary === dictionary ? detection.value : [];
   const highlights = useMemo<Highlight[]>(() => matches.map((match) => ({ ...match, tone: match.kind })), [matches]);
   const canMask = ready && !busy && text !== "" && (!detected || matches.length > 0);
-  const stale = outcome !== null && outcome.input !== text;
-  const currentMaskError = maskError?.input === text ? maskError.value : null;
+  const dictionaryChanged = outcome !== null && outcome.input.dictionary !== dictionary;
+  const stale = outcome !== null && !sameInput(outcome.input, input);
+  const currentMaskError = maskError && sameInput(maskError.input, input) ? maskError.value : null;
+
+  function applyDictionary(terms: string[]) {
+    setDictionary((current) =>
+      current.length === terms.length && current.every((term, index) => term === terms[index]) ? current : terms,
+    );
+  }
 
   async function mask() {
     if (!canMask) return;
-    const input = text;
     setBusy(true);
     setMaskError(null);
     try {
-      const result = await rpc("mask_text", { text: input });
+      const result = await rpc("mask_text", input);
       if (!result.keyset_id) {
         setMaskError({ input, value: { code: "NOTHING_TO_MASK", message: "" } });
         return;
@@ -104,22 +120,25 @@ export function MaskView({ ready, onMasked, onSendToRestore }: MaskViewProps) {
         meta={<span aria-live="polite">{inputStatus}</span>}
         className={INPUT_PANE}
         actions={
-          <Button variant="ghost" size="compact" onClick={() => setText(sample)}>
-            합성 샘플
-          </Button>
+          <>
+            <DictionaryEditor available={dictionaryAvailable} terms={dictionary} onApply={applyDictionary} />
+            <Button variant="ghost" size="compact" onClick={() => setText(sample)}>
+              합성 샘플
+            </Button>
+          </>
         }
         footer={
           <>
             <KindSummary kinds={matches.map((match) => match.kind)} label="종류별 탐지 건수" />
             {!live && !detected && (
-              <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(text)}>
+              <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(input)}>
                 탐지 실행
               </Button>
             )}
             {failed && (
               <>
                 <Notice tone="danger">{describeError(failed)}</Notice>
-                <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(text)}>
+                <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(input)}>
                   다시 탐지
                 </Button>
               </>
@@ -144,12 +163,12 @@ export function MaskView({ ready, onMasked, onSendToRestore }: MaskViewProps) {
         />
       </Pane>
       <MaskOutput
-        result={outcome?.value ?? null}
-        stale={stale}
+        result={dictionaryChanged ? null : outcome?.value ?? null}
+        staleMessage={dictionaryChanged ? "사전이 바뀌었습니다 · 다시 가리기" : stale ? "입력이 바뀌었습니다 · 다시 가리기" : null}
         error={currentMaskError}
         view={view}
         onViewChange={setView}
-        onRemask={() => void mask()}
+        onRemask={canMask ? () => void mask() : undefined}
         onSendToRestore={onSendToRestore}
       />
     </Workbench>
@@ -158,15 +177,15 @@ export function MaskView({ ready, onMasked, onSendToRestore }: MaskViewProps) {
 
 type MaskOutputProps = {
   result: MaskResult | null;
-  stale: boolean;
+  staleMessage: string | null;
   error: AppError | null;
   view: "chips" | "raw";
   onViewChange: (view: "chips" | "raw") => void;
-  onRemask: () => void;
+  onRemask: (() => void) | undefined;
   onSendToRestore: (text: string) => void;
 };
 
-function MaskOutput({ result, stale, error, view, onViewChange, onRemask, onSendToRestore }: MaskOutputProps) {
+function MaskOutput({ result, staleMessage, error, view, onViewChange, onRemask, onSendToRestore }: MaskOutputProps) {
   const options = [
     { value: "chips", label: "칩" },
     { value: "raw", label: "원문 토큰" },
@@ -181,9 +200,9 @@ function MaskOutput({ result, stale, error, view, onViewChange, onRemask, onSend
         <>
           {error && <Notice tone={error.code === "NOTHING_TO_MASK" ? "info" : "danger"}>{describeError(error)}</Notice>}
           {result && <VerifyNotice verified={result.verified} />}
-          {stale && (
-            <Button variant="link" size="compact" className="px-0" onClick={onRemask}>
-              입력이 바뀌었습니다 · 다시 가리기
+          {staleMessage && (
+            <Button variant="link" size="compact" className="px-0" disabled={!onRemask} onClick={onRemask}>
+              {staleMessage}
             </Button>
           )}
           <div className="ml-auto flex gap-2">

@@ -1,9 +1,11 @@
 import re
+import sys
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
-from support import SAMPLE, StoreCase, result
+from support import SAMPLE, StoreCase, call, result
 
 ALL_KINDS = {"EMAIL", "RRN", "BIZNO", "CARD", "PHONE", "ACCOUNT", "PASSPORT", "IP"}
 
@@ -77,6 +79,70 @@ class MaskTest(StoreCase, unittest.TestCase):
         self.assertEqual(
             expected, [match["kind"] for match in result(self.session, "detect", {"text": plain})["matches"]]
         )
+
+
+class DictionaryTest(StoreCase, unittest.TestCase):
+    def test_adds_literal_matches_in_utf16_without_changing_rules_or_persisting_terms(self) -> None:
+        text = "🙂 Project-Sapphire / user@example.org / project-sapphire"
+        params = {"text": text, "dictionary": [" Project-Sapphire ", "", "Project-Sapphire"]}
+        before = Path(self.store).read_bytes()
+        matches = result(self.session, "detect", params)["matches"]
+        self.assertEqual(
+            [(js_slice(text, match["start"], match["end"]), match["kind"]) for match in matches],
+            [("Project-Sapphire", "DICTIONARY"), ("user@example.org", "EMAIL")],
+        )
+        self.assertEqual(Path(self.store).read_bytes(), before)
+        masked = result(self.session, "mask_text", params)
+        self.assertEqual([span["kind"] for span in masked["spans"]], ["DICTIONARY", "EMAIL"])
+        self.assertTrue(masked["verified"])
+        self.assertEqual(result(self.session, "restore_text", {"text": masked["text"]})["text"], text)
+        without_dict = result(self.session, "detect", {"text": text})["matches"]
+        self.assertEqual([match["kind"] for match in without_dict], ["EMAIL"])
+
+    def test_dictionary_cannot_touch_existing_tokens_or_their_shield(self) -> None:
+        first = result(self.session, "mask_text", {"text": "user@example.org"})
+        params = {
+            "text": f"{first['text']} Project-Sapphire",
+            "dictionary": ["\ue000", "\ue000 Project-Sapphire", first["text"], "veilkit", "Project-Sapphire"],
+        }
+        matches = result(self.session, "detect", params)["matches"]
+        self.assertEqual(
+            [js_slice(params["text"], match["start"], match["end"]) for match in matches], ["Project-Sapphire"]
+        )
+        masked = result(self.session, "mask_text", params)
+        self.assertTrue(masked["text"].startswith(first["text"]))
+        self.assertTrue(masked["verified"])
+
+    def test_rejects_invalid_dictionary_without_writing_or_echoing_terms(self) -> None:
+        synthetic = "Project-Sapphire"
+        cases = (None, synthetic, [1], [f"{synthetic}\n"], ["\ud800"], [synthetic * 10], [str(i) for i in range(101)])
+        before = Path(self.store).read_bytes()
+        for method in ("detect", "mask_text"):
+            for dictionary in cases:
+                with self.subTest(method=method, dictionary=dictionary):
+                    reply = call(self.session, method, {"text": "user@example.org", "dictionary": dictionary})
+                    self.assertEqual(
+                        reply["error"],
+                        {
+                            "code": -32015,
+                            "message": "The session dictionary is invalid.",
+                            "data": {"name": "INVALID_DICTIONARY"},
+                        },
+                    )
+        self.assertEqual(Path(self.store).read_bytes(), before)
+
+    def test_missing_optional_dependency_is_reported_only_for_nonempty_dictionary(self) -> None:
+        text = "user@example.org"
+        before = Path(self.store).read_bytes()
+        with mock.patch.dict(sys.modules, {"ahocorasick": None}):
+            capabilities = result(self.session, "capabilities")
+            self.assertFalse(capabilities["features"]["dictionary"])
+            for method in ("detect", "mask_text"):
+                reply = call(self.session, method, {"text": text, "dictionary": ["Project-Sapphire"]})
+                self.assertEqual(reply["error"]["data"]["name"], "DICTIONARY_UNAVAILABLE")
+            matches = result(self.session, "detect", {"text": text, "dictionary": [" "]})["matches"]
+            self.assertEqual([match["kind"] for match in matches], ["EMAIL"])
+        self.assertEqual(Path(self.store).read_bytes(), before)
 
 
 class RestoreTest(StoreCase, unittest.TestCase):
