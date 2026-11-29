@@ -1,7 +1,10 @@
 use std::collections::HashMap;
 
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use sha2::Sha256;
 
 use super::storage::{manifest_error, path_key, relative, MAX_FILES};
 use crate::error::AppError;
@@ -108,6 +111,8 @@ pub(super) struct Manifest {
     pub version: u32,
     pub job_id: String,
     pub entries: Vec<Entry>,
+    #[serde(default)]
+    authentication: String,
 }
 
 pub(super) fn hex(value: &str, length: usize) -> bool {
@@ -132,13 +137,41 @@ pub(super) fn paths_are_unique(entries: &[Entry]) -> bool {
 }
 
 impl Manifest {
-    pub fn parse(bytes: &[u8]) -> Result<Self, AppError> {
+    fn mac(&self, key: &[u8; 32]) -> Result<Hmac<Sha256>, AppError> {
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts any key length");
+        let payload = serde_json::to_vec(&(self.version, &self.job_id, &self.entries)).map_err(|_| manifest_error())?;
+        mac.update(&payload);
+        Ok(mac)
+    }
+
+    pub fn encode(id: &str, entries: &[Entry], key: &[u8; 32]) -> Result<Vec<u8>, AppError> {
+        let mut manifest = Self {
+            version: 2,
+            job_id: id.into(),
+            entries: entries.to_vec(),
+            authentication: String::new(),
+        };
+        manifest.authentication = STANDARD.encode(manifest.mac(key)?.finalize().into_bytes());
+        serde_json::to_vec_pretty(&manifest).map_err(|_| manifest_error())
+    }
+
+    pub fn parse(bytes: &[u8], key: &[u8; 32]) -> Result<Self, AppError> {
         let manifest: Self = serde_json::from_slice(bytes).map_err(|_| manifest_error())?;
-        if manifest.version != 1
-            || !hex(&manifest.job_id, 32)
-            || manifest.entries.len() > MAX_FILES
-            || !paths_are_unique(&manifest.entries)
-        {
+        if manifest.version == 1 {
+            return Err(unauthenticated());
+        }
+        if manifest.version != 2 || !hex(&manifest.job_id, 32) || manifest.entries.len() > MAX_FILES {
+            return Err(manifest_error());
+        }
+        let mut authentication = [0u8; 32];
+        let length = STANDARD
+            .decode_slice(&manifest.authentication, &mut authentication)
+            .map_err(|_| unauthenticated())?;
+        manifest
+            .mac(key)?
+            .verify_slice(&authentication[..length])
+            .map_err(|_| unauthenticated())?;
+        if !paths_are_unique(&manifest.entries) {
             return Err(manifest_error());
         }
         for entry in &manifest.entries {
@@ -163,6 +196,13 @@ impl Manifest {
         }
         Ok(manifest)
     }
+}
+
+fn unauthenticated() -> AppError {
+    AppError::new(
+        "BULK_MANIFEST_UNAUTHENTICATED",
+        "The Veilkit manifest could not be authenticated.",
+    )
 }
 
 pub(super) fn mask_result(format: Format, value: &Value) -> Result<ResultState, AppError> {
@@ -190,16 +230,16 @@ mod tests {
 
     #[test]
     fn rejects_traversal_conflicting_normalized_paths_and_invalid_options() {
+        let key = [5; 32];
         let entry = |path: &str, options: Value| {
-            json!({
+            serde_json::from_value(json!({
                 "path": path, "format": "csv", "result": {
                     "status": "masked", "keyset_id": "a".repeat(32), "sha256": "b".repeat(64), "options": options,
                 }
-            })
+            }))
+            .unwrap()
         };
-        let manifest = |entries: Vec<Value>| {
-            serde_json::to_vec(&json!({ "version": 1, "job_id": "c".repeat(32), "entries": entries })).unwrap()
-        };
+        let manifest = |entries: Vec<Entry>| Manifest::encode(&"c".repeat(32), &entries, &key).unwrap();
         for invalid in [
             "/sample.csv",
             "../sample.csv",
@@ -207,14 +247,21 @@ mod tests {
             "dir//sample.csv",
             "dir\\sample.csv",
         ] {
-            assert!(Manifest::parse(&manifest(vec![entry(invalid, json!({"header": true}))])).is_err());
+            assert!(Manifest::parse(&manifest(vec![entry(invalid, json!({"header": true}))]), &key).is_err());
         }
-        assert!(Manifest::parse(&manifest(vec![entry("sample.csv", json!({"engine": "openpyxl"}))])).is_err());
-        assert!(Manifest::parse(&manifest(vec![
-            entry("É.csv", json!({"header": true})),
-            entry("e\u{0301}.CSV", json!({"header": false})),
-        ]))
+        assert!(Manifest::parse(
+            &manifest(vec![entry("sample.csv", json!({"engine": "openpyxl"}))]),
+            &key
+        )
         .is_err());
-        assert!(Manifest::parse(&manifest(vec![entry("dir/sample.csv", json!({"header": false}))])).is_ok());
+        assert!(Manifest::parse(
+            &manifest(vec![
+                entry("É.csv", json!({"header": true})),
+                entry("e\u{0301}.CSV", json!({"header": false})),
+            ]),
+            &key
+        )
+        .is_err());
+        assert!(Manifest::parse(&manifest(vec![entry("dir/sample.csv", json!({"header": false}))]), &key).is_ok());
     }
 }

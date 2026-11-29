@@ -29,6 +29,8 @@ const MESSAGES: Record<string, string> = {
   FILE_KEYSET_MISSING: "이 키셋 ID를 저장소에서 찾지 못했습니다.",
   FILE_HASH_MISMATCH: "파일 내용이 manifest에 기록된 결과와 다릅니다.",
   BULK_MANIFEST_INVALID: "Veilkit manifest를 찾지 못했거나 형식이 올바르지 않습니다.",
+  BULK_MANIFEST_UNAUTHENTICATED: "이 키셋 저장소로 manifest를 확인할 수 없습니다. 초기 버전 manifest의 파일은 파일 작업대에서 개별 복원하세요.",
+  BULK_MANIFEST_CHANGED: "직전에 저장한 manifest가 바뀌었거나 없어 재시도를 중지했습니다.",
   BULK_PATH_CONFLICT: "입력과 결과 폴더가 겹치거나 같은 이름의 경로가 있습니다. 다른 결과 폴더를 선택하세요.",
   BULK_TOO_MANY: "한 번에 처리할 수 있는 파일·폴더 수 또는 폴더 깊이를 넘었습니다.",
   BULK_RESTORE_NEEDS_FOLDER: "Veilkit manifest가 있는 폴더를 선택하세요.",

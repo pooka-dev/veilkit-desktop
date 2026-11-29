@@ -1,6 +1,6 @@
 # ADR-0007 Rust 벌크 큐와 버전이 있는 manifest
 
-- **Status** Accepted
+- **Status** Superseded by [ADR 0008](0008-authenticated-bulk-manifest.md)
 - **Date** 2026-11-30
 - **Refs** `261128_006_bulk`
 

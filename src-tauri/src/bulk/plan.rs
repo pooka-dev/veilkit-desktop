@@ -114,7 +114,7 @@ pub(super) struct Plan {
 }
 
 impl Plan {
-    pub fn new(source: Source, output: &Directory, restore: bool) -> Result<Self, AppError> {
+    pub fn new(source: Source, output: &Directory, restore: bool, manifest_key: &[u8; 32]) -> Result<Self, AppError> {
         source.validate_output(output)?;
         if restore {
             let Source::Folder(folder) = source else {
@@ -123,7 +123,7 @@ impl Plan {
                     "Select the folder containing the Veilkit manifest.",
                 ));
             };
-            let manifest = Manifest::parse(&folder.read_manifest()?)?;
+            let manifest = Manifest::parse(&folder.read_manifest()?, manifest_key)?;
             let mut plan = Self {
                 entries: Vec::new(),
                 work: Vec::new(),

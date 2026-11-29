@@ -8,8 +8,10 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use base64::Engine;
+use hmac::{Hmac, KeyInit, Mac};
 use serde::Serialize;
 use serde_json::Value;
+use sha2::Sha256;
 use tokio::sync::{oneshot, Mutex};
 use zeroize::Zeroizing;
 
@@ -226,6 +228,13 @@ impl Sidecar {
             store_path: self.profile.store_path.display().to_string(),
             key_source: self.profile.key_source,
         }
+    }
+
+    pub(crate) async fn manifest_key(&self) -> Result<Zeroizing<[u8; 32]>, AppError> {
+        let key = self.load_key().await?;
+        let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("HMAC accepts any key length");
+        mac.update(b"veilkit-desktop/bulk-manifest/v2");
+        Ok(Zeroizing::new(mac.finalize().into_bytes().into()))
     }
 
     pub async fn call(&self, method: &str, params: Value) -> Result<Value, AppError> {

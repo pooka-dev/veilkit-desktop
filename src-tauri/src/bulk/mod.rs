@@ -8,13 +8,14 @@ use std::sync::{Arc, Mutex};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, DragDropEvent, Emitter, Manager, State, WebviewWindow, Window, WindowEvent};
 use tokio::sync::Notify;
+use zeroize::Zeroizing;
 
 use crate::error::AppError;
 use crate::files::{random_id, unavailable, FileSelection};
 use crate::sidecar::Sidecar;
 use manifest::{Entry, Issue, Manifest, ResultState};
 use plan::{verify_completed, Plan, Source};
-use storage::{manifest_error, Directory};
+use storage::Directory;
 
 #[derive(Default)]
 pub struct Bulk {
@@ -150,6 +151,7 @@ struct Job {
     id: String,
     restore: bool,
     output: Directory,
+    manifest_key: Zeroizing<[u8; 32]>,
     plan: Plan,
     progress: Mutex<Progress>,
     wake: Notify,
@@ -162,15 +164,20 @@ enum Next {
 }
 
 impl Job {
-    fn create(source: Source, destination: PathBuf, restore: bool) -> Result<Self, AppError> {
+    fn create(
+        source: Source,
+        destination: PathBuf,
+        restore: bool,
+        manifest_key: Zeroizing<[u8; 32]>,
+    ) -> Result<Self, AppError> {
         let output = Directory::open(&destination)?;
-        let mut plan = Plan::new(source, &output, restore)?;
+        let mut plan = Plan::new(source, &output, restore, &manifest_key)?;
         let entries = std::mem::take(&mut plan.entries);
         let id = random_id()?;
         let manifest = if restore {
             None
         } else {
-            let bytes = manifest_bytes(&id, &entries)?;
+            let bytes = Manifest::encode(&id, &entries, &manifest_key)?;
             output.publish_manifest(&bytes, None)?;
             Some(bytes)
         };
@@ -178,6 +185,7 @@ impl Job {
             id,
             restore,
             output,
+            manifest_key,
             plan,
             progress: Mutex::new(Progress {
                 phase: Phase::Running,
@@ -255,10 +263,12 @@ impl Job {
     fn finish(&self, phase: Phase) {
         let publication = {
             let progress = self.progress.lock().unwrap();
-            progress
-                .manifest
-                .as_ref()
-                .map(|previous| (previous.clone(), manifest_bytes(&self.id, &progress.entries)))
+            progress.manifest.as_ref().map(|previous| {
+                (
+                    previous.clone(),
+                    Manifest::encode(&self.id, &progress.entries, &self.manifest_key),
+                )
+            })
         };
         let persisted = match publication {
             Some((previous, bytes)) => bytes.and_then(|bytes| {
@@ -317,13 +327,21 @@ impl Job {
     }
 
     fn retry(&self) -> Result<(), AppError> {
-        let entries = {
+        let (entries, previous) = {
             let progress = self.progress.lock().unwrap();
             if !matches!(progress.phase, Phase::Completed | Phase::Cancelled) {
                 return Err(invalid_action());
             }
-            progress.entries.clone()
+            (progress.entries.clone(), progress.manifest.clone())
         };
+        if let Some(previous) = &previous {
+            if self.output.read_manifest().as_deref() != Ok(previous.as_slice()) {
+                return Err(AppError::new(
+                    "BULK_MANIFEST_CHANGED",
+                    "The previously published Veilkit manifest has changed.",
+                ));
+            }
+        }
         verify_completed(&self.output, &entries)?;
         let mut progress = self.progress.lock().unwrap();
         let mut waiting = false;
@@ -353,15 +371,6 @@ impl Job {
     }
 }
 
-fn manifest_bytes(id: &str, entries: &[Entry]) -> Result<Vec<u8>, AppError> {
-    serde_json::to_vec_pretty(&Manifest {
-        version: 1,
-        job_id: id.into(),
-        entries: entries.to_vec(),
-    })
-    .map_err(|_| manifest_error())
-}
-
 fn invalid_action() -> AppError {
     AppError::new("BULK_ACTION_UNAVAILABLE", "The batch action is unavailable.")
 }
@@ -380,6 +389,7 @@ pub async fn bulk_start(
     window: WebviewWindow,
     bulk: State<'_, Bulk>,
     files: State<'_, FileSelection>,
+    sidecar: State<'_, Sidecar>,
     input_id: String,
     restore: bool,
 ) -> Result<Option<Snapshot>, AppError> {
@@ -391,6 +401,7 @@ pub async fn bulk_start(
         return Err(invalid_action());
     }
     let source = bulk.source(&input_id)?;
+    let manifest_key = sidecar.manifest_key().await?;
     let chosen = rfd::AsyncFileDialog::new()
         .set_parent(&window)
         .set_title("결과 폴더 선택")
@@ -399,7 +410,7 @@ pub async fn bulk_start(
     let Some(folder) = chosen else { return Ok(None) };
     let destination = folder.path().to_owned();
     let job = Arc::new(
-        tauri::async_runtime::spawn_blocking(move || Job::create(source, destination, restore))
+        tauri::async_runtime::spawn_blocking(move || Job::create(source, destination, restore, manifest_key))
             .await
             .map_err(|_| unavailable())??,
     );
@@ -480,10 +491,11 @@ mod tests {
         if capabilities["formats"]["markdown"] != true || capabilities["formats"]["csv"] != true {
             return;
         }
+        let manifest_key = sidecar.manifest_key().await.unwrap();
 
         let selected = Source::select(std::slice::from_ref(&source)).unwrap();
-        assert!(Job::create(selected.clone(), source.join("nested"), false).is_err());
-        let job = Job::create(selected, masked.clone(), false).unwrap();
+        assert!(Job::create(selected.clone(), source.join("nested"), false, manifest_key.clone()).is_err());
+        let job = Job::create(selected, masked.clone(), false, manifest_key.clone()).unwrap();
         job.run(&sidecar).await;
         let snapshot = job.snapshot();
         assert_eq!((snapshot.done, snapshot.failed, snapshot.skipped), (1, 1, 3));
@@ -496,6 +508,10 @@ mod tests {
         assert!(contents.contains("FILE_ROUND_TRIP_FAILED"));
 
         fs::write(source.join("scope.csv"), csv).unwrap();
+        fs::write(masked.join(storage::MANIFEST), "{}\n").unwrap();
+        assert_eq!(job.retry().unwrap_err().code, "BULK_MANIFEST_CHANGED");
+        assert!(!masked.join("scope.csv").exists());
+        fs::write(masked.join(storage::MANIFEST), &contents).unwrap();
         job.retry().unwrap();
         job.run(&sidecar).await;
         let snapshot = job.snapshot();
@@ -503,7 +519,7 @@ mod tests {
         assert_eq!(fs::read(masked.join("nested/sample.md")).unwrap(), masked_md);
 
         let selected = Source::select(std::slice::from_ref(&masked)).unwrap();
-        let restore = Job::create(selected.clone(), restored.clone(), true).unwrap();
+        let restore = Job::create(selected.clone(), restored.clone(), true, manifest_key.clone()).unwrap();
         restore.run(&sidecar).await;
         assert_eq!(restore.snapshot().done, 2);
         assert_eq!(fs::read_to_string(restored.join("nested/sample.md")).unwrap(), markdown);
@@ -512,19 +528,61 @@ mod tests {
         assert!(!restored.join(storage::MANIFEST).exists());
 
         fs::write(masked.join("nested/sample.md"), "# changed").unwrap();
-        let restore = Job::create(selected.clone(), changed.clone(), true).unwrap();
+        let restore = Job::create(selected.clone(), changed.clone(), true, manifest_key.clone()).unwrap();
         restore.run(&sidecar).await;
         let snapshot = restore.snapshot();
         assert_eq!((snapshot.done, snapshot.failed), (1, 1));
         assert_eq!(snapshot.issues[0].code, Issue::FileHashMismatch);
         assert!(!changed.join("nested/sample.md").exists());
         fs::remove_file(masked.join("scope.csv")).unwrap();
-        let restore = Job::create(selected, missing.clone(), true).unwrap();
+        let restore = Job::create(selected, missing.clone(), true, manifest_key).unwrap();
         restore.run(&sidecar).await;
         let snapshot = restore.snapshot();
         assert_eq!((snapshot.done, snapshot.failed), (0, 2));
         assert!(snapshot.issues.iter().any(|issue| issue.code == Issue::FileUnavailable));
         assert!(!missing.join("scope.csv").exists());
+        sidecar.shutdown();
+    }
+
+    #[tokio::test]
+    async fn rejects_manifest_edits_before_creating_any_restored_files() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source");
+        let masked = root.path().join("masked");
+        let restored = root.path().join("restored");
+        for path in [&source, &masked, &restored] {
+            fs::create_dir(path).unwrap();
+        }
+        fs::write(source.join("a.md"), "# Sample\n\nfirst@example.org\n").unwrap();
+        fs::write(source.join("b.md"), "# Sample\n\nsecond@example.org\n").unwrap();
+        let sidecar = Sidecar::new(Profile::new(
+            root.path().join("profile"),
+            KeySource::Ephemeral,
+            "bulk-test",
+        ));
+        if sidecar.call("capabilities", json!({})).await.unwrap()["formats"]["markdown"] != true {
+            return;
+        }
+        let key = sidecar.manifest_key().await.unwrap();
+        let job = Job::create(Source::select(&[source]).unwrap(), masked.clone(), false, key.clone()).unwrap();
+        job.run(&sidecar).await;
+        assert_eq!(job.snapshot().done, 2);
+        let path = masked.join(storage::MANIFEST);
+        let manifest: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        let selection = Source::select(&[masked]).unwrap();
+        let mut remapped = manifest.clone();
+        remapped["entries"][0]["result"]["keyset_id"] = manifest["entries"][1]["result"]["keyset_id"].clone();
+        let mut incomplete = manifest.clone();
+        incomplete["entries"].as_array_mut().unwrap().remove(0);
+        let mut legacy = manifest;
+        legacy["version"] = json!(1);
+        legacy.as_object_mut().unwrap().remove("authentication");
+        for changed in [remapped, incomplete, legacy] {
+            fs::write(&path, serde_json::to_vec(&changed).unwrap()).unwrap();
+            let attempt = Job::create(selection.clone(), restored.clone(), true, key.clone());
+            assert!(fs::read_dir(&restored).unwrap().next().is_none());
+            assert_eq!(attempt.err().unwrap().code, "BULK_MANIFEST_UNAUTHENTICATED");
+        }
         sidecar.shutdown();
     }
 
@@ -536,7 +594,13 @@ mod tests {
         fs::create_dir(&source).unwrap();
         fs::create_dir(&target).unwrap();
         fs::write(source.join("wait.md"), "# Sample\n\nsynthetic@example.org\n").unwrap();
-        let job = Job::create(Source::select(&[source]).unwrap(), target.clone(), false).unwrap();
+        let job = Job::create(
+            Source::select(&[source]).unwrap(),
+            target.clone(),
+            false,
+            Zeroizing::new([7; 32]),
+        )
+        .unwrap();
         let sidecar = Sidecar::new(Profile::new(
             root.path().join("profile"),
             KeySource::Ephemeral,
