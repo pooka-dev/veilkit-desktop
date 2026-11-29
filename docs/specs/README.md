@@ -23,6 +23,7 @@
 | [사이드카 JSON-RPC 계약](modules/sidecar-rpc.md) | 화면·셸·사이드카 사이의 메서드, 위치 단위, 오류 코드, 한도 |
 | [사이드카 시작·재시작과 키셋 저장소 열기](flows/sidecar-lifecycle.md) | 프로필, 키체인 키, 사이드카 실행·재시작 |
 | [텍스트 작업대](pages/text-workbench.md) | 텍스트 가리기·복원 화면 |
+| [파일 작업대](pages/file-workbench.md) | 단일 파일 가리기·복원, 네이티브 선택과 저장 |
 | [저장소 화면](pages/keyset-store.md) | 저장소·엔진 상태와 시작 실패 안내 |
 
 ## 공통 규약

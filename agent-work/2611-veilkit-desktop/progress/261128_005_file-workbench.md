@@ -4,10 +4,10 @@ date: "2026-11-28"
 task: "단일 파일 가리기·복원"
 epic: "2611-veilkit-desktop"
 status: progress
-related-code: [sidecar/src/veilkit_sidecar/files.py, sidecar/tests/test_files.py, scripts/build-file-formats.sh]
-spec: [docs/specs/modules/sidecar-rpc.md]
-adr: "파일 선택 경계 ADR은 Rust 연결 시 검토"
-review: "선행 코드 독립 리뷰 2회, 편집기 검증 이월"
+related-code: [app/src/features/files/, src-tauri/src/files.rs, sidecar/src/veilkit_sidecar/files.py, sidecar/tests/test_files.py]
+spec: [docs/specs/modules/sidecar-rpc.md, docs/specs/pages/file-workbench.md]
+adr: "0006"
+review: "사이드카 선행 코드 독립 리뷰 2회 통과. Rust 경로 승인과 파일 화면 변경의 독립 리뷰 대기"
 links: []
 ---
 
@@ -28,24 +28,41 @@ DOCX, HWPX, XLSX, CSV, Markdown 파일 하나를 끌어놓거나 골라 같은 �
 
 ## Acceptance
 
-- [ ] 형식마다 합성 파일을 가리고 같은 화면에서 복원하면 CSV·MD는 원본과 바이트가 같고, Office 파일은 복원본이 열린다.
-- [ ] 16 MiB를 넘거나 ZIP 한도를 넘는 파일은 처리 전에 이유와 함께 거부된다.
-- [ ] 원본 파일은 바뀌지 않는다.
+- [x] 합성 CSV·Markdown은 가리기 후 복원하면 원본과 바이트가 같고, Office 3종 복원 결과는 형식별 구조 검사를 통과한다. 화면에서 가리기 결과의 키셋 ID를 유지한 채 복원할 수 있다.
+- [x] 16 MiB를 넘거나 ZIP 한도를 넘는 파일은 처리 전에 이유와 함께 거부된다.
+- [x] 원본 파일은 바뀌지 않는다.
 
 ## 체크포인트
 
 - [x] CP-01 내부 사이드카 파일 메서드와 입력·출력 제한을 검증한다
   - 근거: Office extras와 네이티브 휠을 설치한 상태에서 사이드카 테스트 37개 통과. CSV·Markdown의 바이트 왕복, DOCX·XLSX 파서 재열기, HWPX의 ZIP 무결성과 섹션 복원, 한도·링크·덮어쓰기 방지, 진단 출력 차단을 확인했다.
-- [ ] CP-02 Rust에서 대화상자·끌어놓기 출처를 확인하고 승인한 경로만 사이드카에 보낸다
-- [ ] CP-03 화면에서 파일 형식과 옵션을 선택하고 가리기·복원을 왕복 검증한다
+- [x] CP-02 Rust에서 대화상자·끌어놓기 출처를 확인하고 승인한 경로만 사이드카에 보낸다
+  - 근거: Rust 테스트에서 내보내는 선택 정보, 경로 문자열·이전 ID 거부, 비정규 파일과 크기 제한, 실제 사이드카 Markdown 왕복을 확인했다. 입력과 출력 폴더 교체는 사이드카 테스트에서 거부했다.
+- [x] CP-03 화면에서 파일 형식과 옵션을 선택하고 가리기·복원을 왕복 검증한다
+  - 근거: `npm test` 17개 중 파일 작업대 2개에서 CSV 가리기·복원 옵션, 키셋 ID와 결과, 미설치 형식과 한도 안내를 확인했다. 파일 5종 바이트·구조 검사는 사이드카 38개에서 통과했다.
+- [ ] CP-04 추가한 셸 권한 경계와 화면의 독립 리뷰를 통과한다
+
+## 최종 사양
+
+파일 작업대는 네이티브 파일 선택과 새 결과 위치를 사용한다. 화면은 Rust가 발급한 선택 ID에 대해 가리기 또는 복원을 요청한다. 파일 내용은 사이드카에서 처리한다.
 
 ## 예외 케이스
 
 - 독립 리뷰에서 발견한 XLSX 원문 포함 경고, 출력 폴더 이동 시 임시 파일 정리, 네이티브 휠 로드 오류, 합성 HWPX의 OPF 네임스페이스를 수정했다. 재검토에서 수정 경로와 네이티브 로드 실패·출력 경합을 확인했다.
-- HWPX 테스트는 파일 형식 어댑터의 왕복만 확인했다. 실제 HWPX 편집기에서 복원본을 여는 검증은 CP-03에 남아 있다.
+- 실제 Finder 드롭과 네이티브 패널, Office 복원본을 편집기에서 여는 검증은 [수동 작업](../../manual-task/261130_001_file-window-check.md)으로 분리했다.
 - veilkit CSV 어댑터가 LF 줄바꿈과 따옴표를 정규화할 수 있다. 원본 바이트가 바뀌면 `FILE_ROUND_TRIP_FAILED`로 실패하고 결과는 공개하지 않는다. 일반 CSV에서도 바이트를 보존하는 작업은 라이브러리와 함께 확인한다.
+
+## 결정
+
+입출력 선택과 파일 식별은 [ADR 0006](../../../docs/adr/0006-native-file-selection.md)에 기록했다.
+
+## 검증
+
+- `uv run --project sidecar --locked --extra files python -m unittest discover -s sidecar/tests` 38개 통과. Ruff 검사와 포맷 통과.
+- `npm run check`, `npm --workspace app run build` 통과. `npm test` 17개 통과.
+- `cargo fmt --manifest-path src-tauri/Cargo.toml --check`, `cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings` 통과. `cargo test --manifest-path src-tauri/Cargo.toml --locked` 16개 통과, 키체인 수동 테스트 1개 제외.
 
 ## 재개 메모
 
-- 2026-11-29 선행 작업으로 내부 사이드카 메서드, Office extras 및 CSV·Markdown 네이티브 휠 준비를 진행했다. 파일 메서드는 화면의 일반 `rpc` 허용 목록에서 차단한다.
-- Rust 연결 전에 261128_001–004의 실제 앱 검증을 마무리한다. 다음 단계는 Rust가 입력과 출력 권한을 따로 확인하고 파일 작업대에서 그 권한을 사용하도록 연결하는 것이다.
+- 2026-11-30 Rust 파일 경로 승인과 파일 작업대 연결을 마쳤다. 특별히 검토할 경계는 창에서 들어오는 승인, 입력·출력 폴더 교체, 결과 덮어쓰기다. 다음은 CP-04 독립 리뷰다.
+- 설치본 파일 의존성은 261128_007에, 네이티브 창·편집기 검증은 261130_001에 기록한다.

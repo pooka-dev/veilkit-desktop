@@ -137,12 +137,16 @@ class Session:
         }
 
     def mask_file(self, params: Params) -> dict[str, Any]:
-        source, target, options = _fields(params, "input", "output", "options")
-        return files.mask_file(self._require_store(), source, target, options)
+        file_params = params.copy()
+        identity = file_params.pop("identity", None)
+        source, target, options = _fields(file_params, "input", "output", "options")
+        return files.mask_file(self._require_store(), source, target, options, identity)
 
     def restore_file(self, params: Params) -> dict[str, str]:
-        source, target, options, keyset_id = _fields(params, "input", "output", "options", "keyset_id")
-        return files.restore_file(self._require_store(), source, target, options, keyset_id)
+        file_params = params.copy()
+        identity = file_params.pop("identity", None)
+        source, target, options, keyset_id = _fields(file_params, "input", "output", "options", "keyset_id")
+        return files.restore_file(self._require_store(), source, target, options, keyset_id, identity)
 
     def detect(self, params: Params) -> dict[str, Any]:
         text = _text(params)

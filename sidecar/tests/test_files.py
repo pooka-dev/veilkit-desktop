@@ -166,6 +166,33 @@ class FileTest(StoreCase, unittest.TestCase):
         self.assertEqual(error_name(reply), "FILE_KEYSET_MISSING")
         self.assertFalse(target.exists())
 
+    def test_rejects_replaced_source_or_destination_parent(self) -> None:
+        self.require_format("markdown")
+        root = Path(self.directory.name)
+        source = root / "input.md"
+        output = root / "selected"
+        output.mkdir()
+        source.write_text(f"# Sample\n\n{EMAIL}\n")
+        source_stat, output_stat = source.stat(), output.stat()
+        params = {
+            "input": str(source),
+            "output": str(output / "masked.md"),
+            "options": {},
+            "identity": {
+                "input": [source_stat.st_dev, source_stat.st_ino],
+                "output_parent": [output_stat.st_dev, output_stat.st_ino],
+            },
+        }
+        source.rename(root / "original.md")
+        source.write_text("# Replacement\n")
+        self.assertEqual(error_name(call(self.session, "mask_file", params)), "FILE_UNAVAILABLE")
+        (root / "original.md").replace(source)
+        output.rename(root / "moved")
+        output.mkdir()
+        self.assertEqual(error_name(call(self.session, "mask_file", params)), "FILE_UNAVAILABLE")
+        self.assertFalse(list(output.iterdir()))
+        self.assertFalse(list((root / "moved").iterdir()))
+
     def test_adapter_warnings_do_not_expose_input(self) -> None:
         self.require_format("xlsx")
         from openpyxl import Workbook, load_workbook

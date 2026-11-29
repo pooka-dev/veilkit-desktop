@@ -2,7 +2,7 @@
 
 [veilkit](https://github.com/pooka-dev/veilkit-oss)의 가리기와 복원을 직접 시험해 보는 macOS 데스크톱 앱입니다. 텍스트를 붙여넣으면 개인정보를 바로 탐지하고, 키셋 ID와 함께 가린 결과를 보여 줍니다. LLM 답변처럼 토큰이 섞인 텍스트는 키셋을 자동으로 찾아 복원합니다. 원문과 키셋은 이 기기의 암호화된 저장소에만 남고, 앱은 네트워크를 사용하지 않습니다.
 
-초기 개발 단계(`0.x`)입니다. 현재 텍스트 가리기·복원과 저장소 상태 화면을 제공합니다. 파일, 벌크, 클립보드 단축키, 설치본은 [작업 목록](agent-work/2611-veilkit-desktop/README.md)에 있습니다.
+초기 개발 단계(`0.x`)입니다. 텍스트와 단일 파일 가리기·복원, 저장소 상태 화면을 제공합니다. 진행 중인 범위는 [작업 목록](agent-work/2611-veilkit-desktop/README.md)에 있습니다.
 
 ## 지원 환경
 
@@ -56,7 +56,7 @@ cargo test --manifest-path src-tauri/Cargo.toml     # 사이드카 왕복과 재
 
 화면 테스트와 Rust 테스트는 `sidecar/.venv`가 필요하므로 `uv sync --project sidecar`를 먼저 실행합니다.
 
-단일 파일 사이드카 검증에는 Office extras와 CSV·Markdown 네이티브 휠도 설치합니다.
+파일 작업대를 개발 모드에서 사용하거나 단일 파일 사이드카를 검증하려면 Office extras와 CSV·Markdown 네이티브 휠도 설치합니다.
 
 ```sh
 uv sync --project sidecar --locked --extra files

@@ -4,7 +4,8 @@ import importlib
 import os
 import re
 import stat
-from contextlib import redirect_stderr, redirect_stdout, suppress
+from collections.abc import Iterator
+from contextlib import contextmanager, redirect_stderr, redirect_stdout, suppress
 from io import BytesIO
 from pathlib import Path
 from secrets import token_hex
@@ -71,15 +72,25 @@ def _paths(input_path: Any, output_path: Any) -> tuple[Path, Path, str]:
     name = _FORMATS.get(source.suffix.lower())
     if name is None or _FORMATS.get(target.suffix.lower()) != name:
         raise RpcError("FILE_FORMAT_UNSUPPORTED")
-    try:
-        target.lstat()
-    except FileNotFoundError:
-        pass
-    except OSError:
-        raise RpcError("FILE_UNAVAILABLE") from None
-    else:
-        raise RpcError("FILE_EXISTS")
     return source, target, name
+
+
+def _check_identity(fd: int, expected: Any) -> os.stat_result:
+    info = os.fstat(fd)
+    if expected is not None and [info.st_dev, info.st_ino] != expected:
+        raise RpcError("FILE_UNAVAILABLE")
+    return info
+
+
+def _identities(identity: Any) -> tuple[list[int] | None, list[int] | None]:
+    if identity is None:
+        return None, None
+    if not isinstance(identity, dict) or set(identity) != {"input", "output_parent"}:
+        raise RpcError("INVALID_PARAMS")
+    for value in identity.values():
+        if not isinstance(value, list) or len(value) != 2 or any(type(part) is not int or part < 0 for part in value):
+            raise RpcError("INVALID_PARAMS")
+    return identity["input"], identity["output_parent"]
 
 
 def _options(name: str, options: Any, *, restoring: bool = False) -> dict[str, Any]:
@@ -106,11 +117,11 @@ def _adapter(name: str, options: dict[str, Any]) -> Any:
         raise RpcError("FILE_FORMAT_UNAVAILABLE") from None
 
 
-def _read(path: Path, name: str) -> bytes:
+def _read(path: Path, name: str, identity: list[int] | None = None) -> bytes:
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, "rb") as stream:
-            info = os.fstat(stream.fileno())
+            info = _check_identity(stream.fileno(), identity)
             if not stat.S_ISREG(info.st_mode):
                 raise RpcError("FILE_UNAVAILABLE")
             if info.st_size > MAX_FILE_BYTES:
@@ -131,11 +142,30 @@ def _read(path: Path, name: str) -> bytes:
     return data
 
 
-def _publish(target: Path, data: bytes) -> None:
-    directory = None
-    temporary = None
+@contextmanager
+def _output_directory(target: Path, identity: list[int] | None) -> Iterator[int]:
     try:
         directory = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError:
+        raise RpcError("FILE_UNAVAILABLE") from None
+    try:
+        _check_identity(directory, identity)
+        try:
+            os.stat(target.name, dir_fd=directory, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            raise RpcError("FILE_UNAVAILABLE") from None
+        else:
+            raise RpcError("FILE_EXISTS")
+        yield directory
+    finally:
+        os.close(directory)
+
+
+def _publish(directory: int, target_name: str, data: bytes) -> None:
+    temporary = None
+    try:
         name = f".veilkit-{token_hex(16)}"
         fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=directory)
         temporary = name
@@ -144,7 +174,7 @@ def _publish(target: Path, data: bytes) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         # An atomic hard link publishes the completed file without replacing an existing path.
-        os.link(temporary, target.name, src_dir_fd=directory, dst_dir_fd=directory)
+        os.link(temporary, target_name, src_dir_fd=directory, dst_dir_fd=directory)
     except FileExistsError:
         raise RpcError("FILE_EXISTS") from None
     except OSError:
@@ -153,8 +183,6 @@ def _publish(target: Path, data: bytes) -> None:
         if temporary is not None:
             with suppress(OSError):
                 os.unlink(temporary, dir_fd=directory)
-        if directory is not None:
-            os.close(directory)
 
 
 def _run_adapter(operation: Any, *args: Any, **options: Any) -> Any:
@@ -172,30 +200,36 @@ def _run_adapter(operation: Any, *args: Any, **options: Any) -> Any:
         raise RpcError("FILE_INVALID") from None
 
 
-def mask_file(store: SQLiteKeysetStore, input_path: Any, output_path: Any, options: Any) -> dict[str, Any]:
+def mask_file(
+    store: SQLiteKeysetStore, input_path: Any, output_path: Any, options: Any, identity: Any = None
+) -> dict[str, Any]:
     source, target, name = _paths(input_path, output_path)
     parsed = _options(name, options)
     adapter = _adapter(name, parsed)
-    original = _read(source, name)
-    restore_options = {field: parsed[field] for field in _RESTORE_OPTIONS.get(name, ()) if field in parsed}
-    masked = _run_adapter(adapter.pseudonymize, original, store, **parsed)
-    restored = _run_adapter(adapter.restore, masked.data, masked.keyset_id, store, **restore_options)
-    exact = restored == original if name in {"csv", "markdown"} else None
-    if exact is False:
-        raise RpcError("FILE_ROUND_TRIP_FAILED")
-    _publish(target, masked.data)
+    input_identity, output_identity = _identities(identity)
+    with _output_directory(target, output_identity) as directory:
+        original = _read(source, name, input_identity)
+        restore_options = {field: parsed[field] for field in _RESTORE_OPTIONS.get(name, ()) if field in parsed}
+        masked = _run_adapter(adapter.pseudonymize, original, store, **parsed)
+        restored = _run_adapter(adapter.restore, masked.data, masked.keyset_id, store, **restore_options)
+        exact = restored == original if name in {"csv", "markdown"} else None
+        if exact is False:
+            raise RpcError("FILE_ROUND_TRIP_FAILED")
+        _publish(directory, target.name, masked.data)
     return {"format": name, "keyset_id": masked.keyset_id, "verified": exact}
 
 
 def restore_file(
-    store: SQLiteKeysetStore, input_path: Any, output_path: Any, options: Any, keyset_id: Any
+    store: SQLiteKeysetStore, input_path: Any, output_path: Any, options: Any, keyset_id: Any, identity: Any = None
 ) -> dict[str, str]:
     if not isinstance(keyset_id, str) or not _KEYSET_ID.fullmatch(keyset_id):
         raise RpcError("INVALID_PARAMS")
     source, target, name = _paths(input_path, output_path)
     parsed = _options(name, options, restoring=True)
     adapter = _adapter(name, parsed)
-    data = _read(source, name)
-    restored = _run_adapter(adapter.restore, data, keyset_id, store, **parsed)
-    _publish(target, restored)
+    input_identity, output_identity = _identities(identity)
+    with _output_directory(target, output_identity) as directory:
+        data = _read(source, name, input_identity)
+        restored = _run_adapter(adapter.restore, data, keyset_id, store, **parsed)
+        _publish(directory, target.name, restored)
     return {"format": name, "keyset_id": keyset_id}

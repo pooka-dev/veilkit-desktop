@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Database, Files, FileText, FolderOpen, LoaderCircle } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
+import { FileWorkbench } from "@/features/files/file-workbench";
 import { StoreView } from "@/features/store/store-view";
 import { MaskView } from "@/features/text/mask-view";
 import { RestoreView } from "@/features/text/restore-view";
@@ -8,7 +9,7 @@ import type { Kind, MaskResult } from "@/lib/rpc";
 import { useSidecar, type SidecarView } from "@/lib/useSidecar";
 import { cn } from "@/lib/utils";
 
-type Screen = "text" | "store";
+type Screen = "text" | "files" | "store";
 type Direction = "mask" | "restore";
 
 const DIRECTIONS = [
@@ -50,7 +51,7 @@ export function App() {
       <div className="grid min-h-0 grid-cols-[13rem_1fr]">
         <nav aria-label="입력 방식" className="flex flex-col gap-0.5 border-r border-workspace-divider bg-background p-2">
           <NavItem icon={<FileText />} label="텍스트" current={screen === "text"} onSelect={() => setScreen("text")} />
-          <NavItem icon={<Files />} label="파일" note="다음 단계" />
+          <NavItem icon={<Files />} label="파일" current={screen === "files"} onSelect={() => setScreen("files")} />
           <NavItem icon={<FolderOpen />} label="벌크" note="다음 단계" />
           <hr className="my-2 border-workspace-divider" />
           <NavItem icon={<Database />} label="저장소" current={screen === "store"} onSelect={() => setScreen("store")} />
@@ -62,6 +63,7 @@ export function App() {
           <div hidden={screen !== "text" || direction !== "restore"} className="h-full">
             <RestoreView ready={ready} input={restoreInput} onInput={setRestoreInput} kindOf={kindOf} />
           </div>
+          {screen === "files" && <FileWorkbench capabilities={ready ? sidecar.capabilities : null} />}
           {screen === "store" && <StoreView sidecar={sidecar} />}
         </main>
       </div>

@@ -1,12 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window can call the sidecar relay and write text to the clipboard.",
+  "description": "The main window can use the sidecar relay, native document selections and clipboard writes.",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "allow-rpc",
     "allow-app-status",
+    "allow-pick-file",
+    "allow-process-file",
     "clipboard-manager:allow-write-text"
   ]
 }

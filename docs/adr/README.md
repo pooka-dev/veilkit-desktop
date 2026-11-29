@@ -17,3 +17,4 @@
 | [0003](0003-keyset-key-storage.md) | 키셋 키를 macOS 키체인에 보관 | Accepted |
 | [0004](0004-pooka-design-tokens.md) | pooka 디자인 토큰과 컴포넌트를 복사해 사용 | Accepted |
 | [0005](0005-bundled-python.md) | Apple Silicon 설치본에 격리된 CPython 동봉 | Accepted |
+| [0006](0006-native-file-selection.md) | 네이티브 파일 선택과 저장 권한 | Accepted |

@@ -1,5 +1,6 @@
 mod commands;
 mod error;
+mod files;
 mod keystore;
 mod profile;
 mod sidecar;
@@ -13,9 +14,16 @@ pub fn run() {
             let identifier = app.config().identifier.clone();
             let profile = profile::Profile::resolve(app.handle(), &identifier)?;
             app.manage(sidecar::Sidecar::new(profile));
+            app.manage(files::FileSelection::default());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![commands::rpc, commands::app_status])
+        .on_window_event(files::on_window_event)
+        .invoke_handler(tauri::generate_handler![
+            commands::rpc,
+            commands::app_status,
+            files::pick_file,
+            files::process_file,
+        ])
         .build(tauri::generate_context!())
         .expect("failed to build the Veilkit app")
         .run(|app, event| {

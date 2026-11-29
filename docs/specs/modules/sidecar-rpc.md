@@ -1,9 +1,9 @@
 ---
 entity: module
 name: "sidecar-rpc"
-code: [sidecar/src/veilkit_sidecar/, src-tauri/src/commands.rs, src-tauri/src/sidecar.rs, app/src/lib/rpc.ts]
-updated: "2026-11-28"
-refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore"
+code: [sidecar/src/veilkit_sidecar/, src-tauri/src/commands.rs, src-tauri/src/sidecar.rs, src-tauri/src/files.rs, app/src/lib/rpc.ts]
+updated: "2026-11-30"
+refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore, 261128_005_file-workbench"
 ---
 
 # 사이드카 JSON-RPC 계약
@@ -47,19 +47,21 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 
 ## 내부 파일 메서드
 
-Python 사이드카는 `init` 이후 아래 요청을 처리한다. 화면의 `rpc` 허용 목록에는 두 메서드를 등록하지 않는다. 파일 작업대에서 연결할 때 Rust 셸이 사용자 선택을 검증한 경로만 전달해야 한다.
+Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 파일 전용 명령이 네이티브 창 또는 끌어놓기에서 입력 경로를 받고, 네이티브 저장 창에서 출력 경로를 받는다. 화면의 `rpc` 허용 목록은 네 메서드를 유지한다.
 
 | 메서드 | 매개변수 | 결과 |
 | --- | --- | --- |
 | `mask_file` | `input`, `output`, `options` | `{format, keyset_id, verified}`. CSV·Markdown은 복원 바이트가 일치할 때만 `verified: true`로 저장한다. Office는 어댑터 복원이 성공하면 저장하고 `verified: null`을 돌려준다. |
 | `restore_file` | `input`, `output`, `options`, `keyset_id` | `{format, keyset_id}`. 키셋 ID는 소문자 16진수 32자리다. |
 
+두 메서드는 선택 필드 `identity: {input: [device, inode], output_parent: [device, inode]}`를 받는다. macOS 셸은 항상 이 필드를 보낸다. 사이드카는 연 파일과 폴더를 비교해 불일치하면 `FILE_UNAVAILABLE`로 종료한다.
+
 - 같은 형식의 절대 경로를 받는다. 지원 확장자는 `.docx`, `.hwpx`, `.xlsx`, `.csv`, `.md`, `.markdown`이다. 입력은 일반 파일이어야 하며 심볼릭 링크는 열지 않는다. 파일을 최대 16 MiB까지 읽는다. Office ZIP의 항목 수가 2,048개 또는 압축 해제 크기 합계가 64 MiB를 초과하면 파싱 전에 거부한다.
 - CSV 가리기는 `header`, `columns`, `mode`를, XLSX 가리기는 `sheet`, `rows`, `columns`, `header_rows`, `mode`, `engine`을 받는다. 구간은 1부터 시작하는 포함 범위를 `[시작, 끝]`으로 보낸다. 복원에는 CSV `header` 또는 XLSX `engine` 값을 가리기 때와 맞춰 전달한다. 기본 동작에는 `{}`를 보낸다.
 - 결과는 출력 폴더의 임시 파일에 쓴 뒤 하드 링크로 공개한다. 기존 파일이나 링크가 있으면 `FILE_EXISTS`로 실패한다. 하드 링크를 지원하지 않는 폴더에는 `FILE_UNAVAILABLE`을 반환한다.
 - 필수 라이브러리가 없으면 `FILE_FORMAT_UNAVAILABLE`, 지원 확장자나 형식이 맞지 않으면 `FILE_FORMAT_UNSUPPORTED`를 반환한다. 한도 초과는 `FILE_TOO_LARGE`, 파싱 거부는 `FILE_INVALID`, 바이트 왕복 불일치는 `FILE_ROUND_TRIP_FAILED`, 키셋 ID가 저장소에 없으면 `FILE_KEYSET_MISSING`이다.
 - CSV 어댑터는 줄바꿈을 CRLF로 통일하고 불필요한 따옴표를 제거할 수 있다. 원본 바이트가 바뀌는 경우 가린 파일은 공개하지 않는다.
-- 출력 저장에 실패하면 veilkit이 먼저 저장한 키셋이 남을 수 있다. 입력 파일과 키셋 ID의 짝은 호출자가 유지한다. 두 경로의 상위 폴더 접근 권한은 Rust 셸에서 파일 작업대를 연결할 때 확인한다.
+- 출력 저장에 실패하면 veilkit이 먼저 저장한 키셋이 남을 수 있다. 입력 파일과 키셋 ID의 짝은 호출자가 유지한다. [파일 작업대](../pages/file-workbench.md)
 
 ## 흐름
 
