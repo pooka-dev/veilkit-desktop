@@ -20,8 +20,8 @@ veilkit은 로컬 Python 라이브러리이며 데스크톱 앱 패키징을 목
 | [261128_003_text-mask](done/261128_003_text-mask.md) | 텍스트 가리기 화면 | done |
 | [261128_004_text-restore](done/261128_004_text-restore.md) | 텍스트 복원 화면 | done |
 | [261128_005_file-workbench](done/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | done |
-| [261128_006_bulk](progress/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | progress |
-| [261128_007_packaging](progress/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | progress |
+| [261128_006_bulk](done/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | done |
+| [261128_007_packaging](done/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | done |
 | [261128_008_visual-check](../manual-task/261128_008_visual-check.md) | 실제 앱 창과 키체인 검증 | in-progress |
 | [261130_001_file-window-check](../manual-task/261130_001_file-window-check.md) | 네이티브 파일·벌크 작업대와 Office 편집기 검증 | pending |
 | [261130_002_clean-install-check](../manual-task/261130_002_clean-install-check.md) | 개발 도구 없는 macOS 설치와 왕복 검증 | pending |
