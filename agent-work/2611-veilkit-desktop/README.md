@@ -17,7 +17,7 @@ veilkit은 로컬 Python 라이브러리이며 데스크톱 앱 패키징을 목
 | --- | --- | --- |
 | [261128_001_scaffold](done/261128_001_scaffold.md) | 저장소 골격과 사이드카 왕복 | done |
 | [261128_002_keyset-store](done/261128_002_keyset-store.md) | 키체인 키와 암호화 키셋 저장소 | done |
-| [261128_003_text-mask](progress/261128_003_text-mask.md) | 텍스트 가리기 화면 | progress |
+| [261128_003_text-mask](done/261128_003_text-mask.md) | 텍스트 가리기 화면 | done |
 | [261128_004_text-restore](progress/261128_004_text-restore.md) | 텍스트 복원 화면 | progress |
 | [261128_005_file-workbench](progress/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | progress |
 | [261128_006_bulk](progress/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | progress |
