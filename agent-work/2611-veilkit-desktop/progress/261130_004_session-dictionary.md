@@ -37,7 +37,28 @@ links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
   - 근거: `detect`·`mask_text`와 세션 사전 편집을 연결했다. `uv run --project sidecar --locked --extra files --no-sync python -m unittest discover -s sidecar/tests` 43개 통과. 잘못된 목록과 의존성 누락의 고정 오류, UTF-16 위치, 기존 토큰 보호를 확인했다. `npm run check`, 기존 화면 테스트 18개와 Ruff 검사 통과.
 - [ ] CP-03 실제 사이드카를 쓰는 화면 테스트, 사양과 독립 리뷰를 마무리한다
 
+## 최종 사양
+
+텍스트 가리기에서 **세션 사전**을 열고 한 줄에 한 단어를 입력한다. 빈 줄과 중복을 빼고 서로 다른 단어 100개, 단어당 128 코드 포인트를 허용한다. 적용한 목록은 탐지와 가리기에 함께 쓰이고 앱을 종료하면 사라진다. 새 사전을 적용하면 이전 출력을 숨긴다. 페이지와 RPC 계약은 [텍스트 작업대](../../../docs/specs/pages/text-workbench.md)와 [사이드카 계약](../../../docs/specs/modules/sidecar-rpc.md)에 기록했다.
+
+## 예외 케이스
+
+- 목록이 잘못됐으면 편집 내용과 적용 중인 목록, 키셋을 그대로 두고 고정 오류를 표시한다. 의존성이 없으면 편집을 비활성화하고 일반 규칙은 계속 사용할 수 있다.
+- 사전이 기존 토큰이나 임시 표식에 일치하지 않도록 표식 문자를 고른다. 가린 결과는 앱 재실행 후 사전 없이도 복원된다.
+- 실제 WKWebView에서 창 크기·테마·키보드 포커스·재실행은 [261128_008 CP-06](../../manual-task/261128_008_visual-check.md)에 남아 있다. 개발 도구 없는 macOS에서 새 설치본을 쓰는 검증은 [261130_002](../../manual-task/261130_002_clean-install-check.md)에서 확인한다.
+
+## 결정
+
+화면의 메모리에 적용 목록을 유지하고 기존 텍스트 RPC에 선택 필드로 전달한다. 기존 메서드 허용 목록과 키셋 저장 형식을 유지한다. 개발 환경과 설치본의 잠금 런타임에 `pyahocorasick`을 넣고 [ADR 0005](../../../docs/adr/0005-bundled-python.md)의 동봉 목록에 반영했다.
+
+## 검증
+
+- `uv run --project sidecar --locked --extra files --no-sync python -m unittest discover -s sidecar/tests` 43개 통과. Ruff 린트와 포맷 확인 통과.
+- `npm run check`, `npm --workspace app run build` 통과. `npm test` 21개 통과. 세션 사전 테스트 3개는 실제 사이드카로 정상 왕복, 새 앱 화면과 사이드카 프로세스에서의 재실행, 오류·의존성 미설치를 확인했다. jsdom에서는 모달 열기·닫기만 대체한다.
+- `cargo test --manifest-path src-tauri/Cargo.toml --locked` 22개 통과. 잠금 해제 macOS 키체인이 필요한 테스트 1개는 명령 기본 설정에 따라 제외됐다.
+- `npm run stage:sidecar` 통과. 동봉 CPython 3.12.12를 `PATH=/usr/bin:/bin`, `-I -B -X utf8`로 실행해 동일한 사이드카 테스트 43개 통과. DMG 재빌드는 생략했다.
+
 ## 재개 메모
 
-- 다음 단계는 CP-03이다. 실제 사이드카 화면 테스트와 잠금된 Rust 검사를 실행하고 독립 리뷰를 받는다.
+- CP-03의 화면과 사양 검증을 마쳤다. 독립 리뷰 결과를 기다린다.
 - veilkit 011 이행 시 `analyze_text` 후보의 원문 범위와 `apply_text_review` 결과의 `source_*`·`output_*` 범위를 각각 원문·출력 기준 UTF-16으로 변환한다. `DictionaryMatcher` 경로의 후보는 `kind: DICTIONARY`, `sources: ("builtin",)`이므로 출처를 종류로 바꾸지 않는다. 일반 규칙과 겹치는 사전 단어는 병합 뒤 별도 출처로 보존되지 않는다.

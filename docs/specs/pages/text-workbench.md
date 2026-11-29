@@ -63,6 +63,8 @@ refs: "261128_003_text-mask, 261128_004_text-restore, 261130_004_session-diction
 | --- | --- | --- |
 | 이모지 뒤의 이메일 | 강조가 이메일 위치에 정확히 놓인다 | `text-flow.test.tsx` `places highlights by UTF-16 offsets…` |
 | 입력 중 | 저장소 파일 바이트가 바뀌지 않는다. 가리기 후에만 바뀐다 | `text-flow.test.tsx` `highlights every kind in the sample…` |
+| 사전 적용과 앱 재실행 | 적용 전에는 입력과 기존 키셋이 유지된다. 사전과 일반 규칙으로 가린 원문을 복원할 수 있다. 재실행하면 사전 목록은 비고 기존 키셋은 열 수 있다 | `text-flow.test.tsx` `applies literals on demand…` |
+| 길이·개수를 넘긴 사전, 의존성 누락 | 사전 옆 오류가 이전 목록을 유지한다. 의존성이 없으면 사전 편집만 비활성화한다 | `text-flow.test.tsx` `keeps the applied list…`, `disables editing…` |
 | 가리기 결과에 탐지 0건 (탐지 중 누른 경우) | `가릴 값을 찾지 못해 키셋을 만들지 않았습니다` | `mask-view.tsx`, 사이드카 `test_text_without_matches_writes_no_keyset` |
 | 키셋에 없는 번호, 저장소에 없는 키셋, 괄호가 깨진 토큰 | 각각 경고 문구와 ⚠ 아이콘이 있는 경고색 강조 | `text-flow.test.tsx` `restores sent output and reports…` |
 | 오류 문구 | 오류 코드를 한국어 안내로 바꾸고 입력은 유지한다 | `app/src/lib/errors.ts` |
@@ -79,9 +81,9 @@ refs: "261128_003_text-mask, 261128_004_text-restore, 261130_004_session-diction
 - **출력 복사**·**결과 복사**는 일반 클립보드를 쓴다. 복원한 원문은 Universal Clipboard나 클립보드 관리자를 통해 기기 밖으로 나갈 수 있다. 클립보드 정책은 클립보드 단축키 작업에서 정한다.
 - 마우스로 항상 보이는 스크롤 막대를 쓰면 입력 칸의 강조가 막대 폭만큼 어긋날 수 있다.
 - `.txt` 저장과 문법 보정은 아직 없다. 세션 사전은 텍스트 가리기에 적용하며 단일 파일·벌크에는 적용하지 않는다.
-- 실제 앱 창의 시각 확인은 자동화하지 못했다. 화면 동작은 jsdom에서 실제 사이드카로 검증했다. 칩 보기 선택 복사와 많은 탐지 건수의 입력 지연은 [수동 확인](../../agent-work/manual-task/261128_008_visual-check.md)에서 확인한다.
+- 화면 동작은 jsdom에서 실제 사이드카로 검증했다. 실제 앱 창에서 세션 사전의 포커스와 레이아웃, 칩 보기 선택 복사, 많은 탐지 건수의 입력 지연은 [수동 확인](../../agent-work/manual-task/261128_008_visual-check.md)에 남아 있다.
 
 ## 근거
 
-- `app/src/features/text/text-flow.test.tsx` (실제 사이드카 사용, 9개 흐름)
+- `app/src/features/text/text-flow.test.tsx` (실제 사이드카 사용, 12개 흐름)
 - `app/src/lib/segments.test.ts` (위치·토큰·건수 6개)

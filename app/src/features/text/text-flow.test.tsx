@@ -35,11 +35,27 @@ vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
 let bridge: SidecarBridge;
 
 beforeAll(async () => {
+  // jsdom has the dialog element but does not implement the browser's modal lifecycle.
+  if (!HTMLDialogElement.prototype.showModal) {
+    Object.defineProperties(HTMLDialogElement.prototype, {
+      showModal: {
+        value(this: HTMLDialogElement) {
+          this.open = true;
+        },
+      },
+      close: {
+        value(this: HTMLDialogElement) {
+          this.open = false;
+          this.dispatchEvent(new Event("close"));
+        },
+      },
+    });
+  }
   bridge = await SidecarBridge.start();
-  harness.bridge = bridge;
 });
 afterAll(() => bridge.stop());
 beforeEach(() => {
+  harness.bridge = bridge;
   harness.failWith = null;
   harness.failOnce = null;
   harness.copied = [];
@@ -55,6 +71,8 @@ async function renderReady() {
 
 const maskInput = () => screen.getByRole("textbox", { name: "가릴 텍스트" });
 const maskButton = () => screen.getByRole("button", { name: /^가리기/ });
+const dictionaryButton = () => screen.getByRole("button", { name: /^세션 사전/ });
+const dictionaryEditor = () => within(screen.getByRole("dialog", { name: "세션 사전" }));
 
 describe("text masking", () => {
   it("highlights every kind in the sample, masks once and verifies the round trip", async () => {
@@ -153,6 +171,121 @@ describe("text masking", () => {
     fireEvent.change(maskInput(), { target: { value: "\uD800 user@example.org" } });
     expect(await screen.findByText(/짝이 맞지 않는 문자/)).toBeInTheDocument();
     expect(screen.getByText("탐지하지 못했습니다")).toBeInTheDocument();
+  });
+});
+
+describe("session dictionary", () => {
+  it("applies literals on demand, restores exactly and forgets the list after restarting", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<App />);
+    await screen.findByText(/준비됨/);
+    const term = "Project-Sapphire";
+    const text = `🙂 ${term} / user@example.org / project-sapphire`;
+    const before = bridge.storeBytes();
+
+    const input = maskInput() as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: text } });
+    await screen.findByText("탐지 1건");
+    await user.click(dictionaryButton());
+    const words = dictionaryEditor().getByRole<HTMLTextAreaElement>("textbox", { name: "가릴 단어 목록" });
+    expect(document.activeElement).toBe(words);
+    fireEvent.change(words, { target: { value: `  ${term}  \n\n${term}\n` } });
+
+    expect(screen.getByText("탐지 1건")).toBeInTheDocument();
+    expect(input.value).toBe(text);
+    expect(bridge.storeBytes()).toBe(before);
+    await user.click(dictionaryEditor().getByRole("button", { name: "사전 적용" }));
+    await screen.findByText("탐지 2건");
+    const summary = screen.getByRole("list", { name: "종류별 탐지 건수" });
+    expect(within(summary).getByText("DICTIONARY")).toBeInTheDocument();
+    expect(within(summary).getByText("EMAIL")).toBeInTheDocument();
+    expect(dictionaryButton().textContent).toBe("세션 사전 (1)");
+    expect((maskInput() as HTMLTextAreaElement).value).toBe(text);
+    expect(Array.from(document.querySelectorAll(".kind-mark"), (item) => item.textContent)).toEqual([term, "user@example.org"]);
+    expect(bridge.storeBytes()).toBe(before);
+
+    await user.click(maskButton());
+    await screen.findByText("복원하면 원문과 정확히 일치합니다");
+    const output = screen.getByRole("region", { name: "가린 텍스트" });
+    expect(Array.from(output.querySelectorAll(".kind-chip"), (item) => item.getAttribute("data-label"))).toEqual([
+      "DICTIONARY 1", "EMAIL 2",
+    ]);
+    await user.click(screen.getByRole("button", { name: "출력 복사" }));
+    const masked = harness.copied[0]!;
+    expect(masked).not.toContain(term);
+    await user.click(screen.getByRole("button", { name: /복원으로 보내기/ }));
+    expect((await screen.findByRole("region", { name: "복원한 텍스트" })).textContent).toBe(text);
+    await user.click(screen.getByRole("radio", { name: "가리기" }));
+    expect(dictionaryButton().textContent).toBe("세션 사전 (1)");
+
+    unmount();
+    await bridge.restart();
+    await renderReady();
+    await user.click(dictionaryButton());
+    expect(dictionaryEditor().getByRole<HTMLTextAreaElement>("textbox").value).toBe("");
+    await user.click(dictionaryEditor().getByRole("button", { name: "취소" }));
+    fireEvent.change(maskInput(), { target: { value: text } });
+    await screen.findByText("탐지 1건");
+    expect(screen.queryByText("DICTIONARY")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "복원" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "복원할 텍스트" }), { target: { value: masked } });
+    expect((await screen.findByRole("region", { name: "복원한 텍스트" })).textContent).toBe(text);
+  });
+
+  it("keeps the applied list on invalid edits and hides output when the dictionary changes", async () => {
+    const user = await renderReady();
+    fireEvent.change(maskInput(), { target: { value: "Project-Sapphire / user@example.org" } });
+    await screen.findByText("탐지 1건");
+    await user.click(dictionaryButton());
+    fireEvent.change(dictionaryEditor().getByRole("textbox"), { target: { value: "Project-Sapphire" } });
+    await user.click(dictionaryEditor().getByRole("button", { name: "사전 적용" }));
+    await screen.findByText("탐지 2건");
+    await user.click(maskButton());
+    await screen.findByText("복원하면 원문과 정확히 일치합니다");
+    const before = bridge.storeBytes();
+
+    await user.click(dictionaryButton());
+    const editor = dictionaryEditor();
+    const words = editor.getByRole<HTMLTextAreaElement>("textbox");
+    const tooLong = "가".repeat(129);
+    const tooMany = Array.from({ length: 101 }, (_, index) => `term-${index}`).join("\n");
+    for (const invalid of [tooLong, tooMany]) {
+      fireEvent.change(words, { target: { value: invalid } });
+      await user.click(editor.getByRole("button", { name: "사전 적용" }));
+      expect(editor.getByRole("alert").textContent).toMatch(/^사전 목록을 확인하세요/);
+      expect(words.value).toBe(invalid);
+      expect(words.getAttribute("aria-invalid")).toBe("true");
+    }
+    await user.click(editor.getByRole("button", { name: "취소" }));
+    expect(dictionaryButton().textContent).toBe("세션 사전 (1)");
+    expect(screen.getByText("탐지 2건")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "가린 텍스트" })).toBeInTheDocument();
+
+    await user.click(dictionaryButton());
+    const reopened = dictionaryEditor().getByRole<HTMLTextAreaElement>("textbox");
+    expect(reopened.value).toBe("Project-Sapphire");
+    fireEvent.change(reopened, { target: { value: "" } });
+    await user.click(dictionaryEditor().getByRole("button", { name: "사전 적용" }));
+    await screen.findByText("탐지 1건");
+    expect(screen.queryByRole("region", { name: "가린 텍스트" })).toBeNull();
+    expect(screen.getByRole("button", { name: "사전이 바뀌었습니다 · 다시 가리기" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "출력 복사" })).toBeDisabled();
+    expect(bridge.storeBytes()).toBe(before);
+  });
+
+  it("disables editing when the real sidecar lacks the dictionary dependency", async () => {
+    const withoutDictionary = await SidecarBridge.start({ withoutDictionary: true });
+    harness.bridge = withoutDictionary;
+    try {
+      const user = await renderReady();
+      expect(screen.getByRole("button", { name: "세션 사전 사용 불가" })).toBeDisabled();
+      fireEvent.change(maskInput(), { target: { value: "Project-Sapphire / user@example.org" } });
+      await screen.findByText("탐지 1건");
+      await user.click(maskButton());
+      await screen.findByText("복원하면 원문과 정확히 일치합니다");
+    } finally {
+      withoutDictionary.stop();
+    }
   });
 });
 
