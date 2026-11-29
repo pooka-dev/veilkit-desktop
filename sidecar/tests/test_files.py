@@ -166,6 +166,16 @@ class FileTest(StoreCase, unittest.TestCase):
         self.assertEqual(error_name(reply), "FILE_KEYSET_MISSING")
         self.assertFalse(target.exists())
 
+    def test_rejects_masked_output_that_would_exceed_the_restore_limit(self) -> None:
+        self.require_format("markdown")
+        source = Path(self.directory.name) / "small.md"
+        target = source.with_stem("masked")
+        source.write_text(f"# Sample\n\n{EMAIL}\n")
+        with patch("veilkit_sidecar.files.MAX_FILE_BYTES", source.stat().st_size):
+            params = {"input": str(source), "output": str(target), "options": {}}
+            self.assertEqual(error_name(call(self.session, "mask_file", params)), "FILE_TOO_LARGE")
+        self.assertFalse(target.exists())
+
     def test_rejects_replaced_source_or_destination_parent(self) -> None:
         self.require_format("markdown")
         root = Path(self.directory.name)

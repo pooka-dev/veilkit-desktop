@@ -6,6 +6,7 @@ import re
 import stat
 from collections.abc import Iterator
 from contextlib import contextmanager, redirect_stderr, redirect_stdout, suppress
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from secrets import token_hex
@@ -20,6 +21,7 @@ MAX_FILE_BYTES = 16 * 1024 * 1024
 _MAX_ZIP_ENTRIES = 2048
 _MAX_ZIP_BYTES = 64 * 1024 * 1024
 _KEYSET_ID = re.compile(r"[0-9a-f]{32}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 _FORMATS = {
     ".csv": "csv",
     ".md": "markdown",
@@ -129,6 +131,11 @@ def _read(path: Path, name: str, identity: list[int] | None = None) -> bytes:
             data = stream.read(MAX_FILE_BYTES + 1)
     except OSError:
         raise RpcError("FILE_UNAVAILABLE") from None
+    _check_document(data, name)
+    return data
+
+
+def _check_document(data: bytes, name: str) -> None:
     if len(data) > MAX_FILE_BYTES:
         raise RpcError("FILE_TOO_LARGE")
     if name in {"docx", "hwpx", "xlsx"}:
@@ -139,7 +146,6 @@ def _read(path: Path, name: str, identity: list[int] | None = None) -> bytes:
                 raise RpcError("FILE_TOO_LARGE")
         except (BadZipFile, ValueError):
             raise RpcError("FILE_INVALID") from None
-    return data
 
 
 @contextmanager
@@ -211,18 +217,27 @@ def mask_file(
         original = _read(source, name, input_identity)
         restore_options = {field: parsed[field] for field in _RESTORE_OPTIONS.get(name, ()) if field in parsed}
         masked = _run_adapter(adapter.pseudonymize, original, store, **parsed)
+        _check_document(masked.data, name)
         restored = _run_adapter(adapter.restore, masked.data, masked.keyset_id, store, **restore_options)
         exact = restored == original if name in {"csv", "markdown"} else None
         if exact is False:
             raise RpcError("FILE_ROUND_TRIP_FAILED")
         _publish(directory, target.name, masked.data)
-    return {"format": name, "keyset_id": masked.keyset_id, "verified": exact}
+    return {"format": name, "keyset_id": masked.keyset_id, "verified": exact, "sha256": sha256(masked.data).hexdigest()}
 
 
 def restore_file(
-    store: SQLiteKeysetStore, input_path: Any, output_path: Any, options: Any, keyset_id: Any, identity: Any = None
+    store: SQLiteKeysetStore,
+    input_path: Any,
+    output_path: Any,
+    options: Any,
+    keyset_id: Any,
+    identity: Any = None,
+    expected_sha256: Any = None,
 ) -> dict[str, str]:
     if not isinstance(keyset_id, str) or not _KEYSET_ID.fullmatch(keyset_id):
+        raise RpcError("INVALID_PARAMS")
+    if expected_sha256 is not None and (not isinstance(expected_sha256, str) or not _SHA256.fullmatch(expected_sha256)):
         raise RpcError("INVALID_PARAMS")
     source, target, name = _paths(input_path, output_path)
     parsed = _options(name, options, restoring=True)
@@ -230,6 +245,8 @@ def restore_file(
     input_identity, output_identity = _identities(identity)
     with _output_directory(target, output_identity) as directory:
         data = _read(source, name, input_identity)
+        if expected_sha256 is not None and sha256(data).hexdigest() != expected_sha256:
+            raise RpcError("FILE_HASH_MISMATCH")
         restored = _run_adapter(adapter.restore, data, keyset_id, store, **parsed)
         _publish(directory, target.name, restored)
     return {"format": name, "keyset_id": keyset_id}

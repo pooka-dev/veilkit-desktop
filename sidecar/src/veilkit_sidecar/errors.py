@@ -20,6 +20,7 @@ _CATALOG = {
     "FILE_INVALID": (-32011, "The document or its options are invalid."),
     "FILE_ROUND_TRIP_FAILED": (-32012, "The document could not be restored exactly."),
     "FILE_KEYSET_MISSING": (-32013, "The keyset for this document could not be found."),
+    "FILE_HASH_MISMATCH": (-32014, "The file does not match its recorded checksum."),
 }
 
 

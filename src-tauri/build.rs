@@ -5,6 +5,11 @@ fn main() {
             "app_status",
             "pick_file",
             "process_file",
+            "bulk_pick",
+            "bulk_start",
+            "bulk_status",
+            "bulk_control",
+            "bulk_retry",
         ])),
     )
     .expect("failed to run tauri-build");

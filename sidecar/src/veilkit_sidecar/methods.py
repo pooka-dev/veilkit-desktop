@@ -145,8 +145,9 @@ class Session:
     def restore_file(self, params: Params) -> dict[str, str]:
         file_params = params.copy()
         identity = file_params.pop("identity", None)
+        expected_sha256 = file_params.pop("expected_sha256", None)
         source, target, options, keyset_id = _fields(file_params, "input", "output", "options", "keyset_id")
-        return files.restore_file(self._require_store(), source, target, options, keyset_id, identity)
+        return files.restore_file(self._require_store(), source, target, options, keyset_id, identity, expected_sha256)
 
     def detect(self, params: Params) -> dict[str, Any]:
         text = _text(params)

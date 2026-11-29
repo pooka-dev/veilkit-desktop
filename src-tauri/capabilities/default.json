@@ -9,6 +9,11 @@
     "allow-app-status",
     "allow-pick-file",
     "allow-process-file",
+    "allow-bulk-pick",
+    "allow-bulk-start",
+    "allow-bulk-status",
+    "allow-bulk-control",
+    "allow-bulk-retry",
     "clipboard-manager:allow-write-text"
   ]
 }

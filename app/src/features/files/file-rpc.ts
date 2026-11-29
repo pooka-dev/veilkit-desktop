@@ -18,7 +18,7 @@ export type FileOperation =
   | { kind: "mask"; options: FileOptions }
   | { kind: "restore"; options: FileOptions; keyset_id: string };
 
-async function command<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+export async function invokeFileCommand<T>(name: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(name, args);
   } catch (error) {
@@ -27,11 +27,11 @@ async function command<T>(name: string, args?: Record<string, unknown>): Promise
 }
 
 export function pickFile(): Promise<SelectedFile | null> {
-  return command("pick_file");
+  return invokeFileCommand("pick_file");
 }
 
 export function processFile(inputId: string, operation: FileOperation): Promise<FileResult | null> {
-  return command("process_file", { inputId, operation });
+  return invokeFileCommand("process_file", { inputId, operation });
 }
 
 type DropResult = { Ok: SelectedFile } | { Err: AppError };

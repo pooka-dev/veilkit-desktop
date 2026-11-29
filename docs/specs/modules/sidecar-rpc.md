@@ -3,7 +3,7 @@ entity: module
 name: "sidecar-rpc"
 code: [sidecar/src/veilkit_sidecar/, src-tauri/src/commands.rs, src-tauri/src/sidecar.rs, src-tauri/src/files.rs, app/src/lib/rpc.ts]
 updated: "2026-11-30"
-refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore, 261128_005_file-workbench"
+refs: "261128_001_scaffold, 261128_003_text-mask, 261128_004_text-restore, 261128_005_file-workbench, 261128_006_bulk"
 ---
 
 # 사이드카 JSON-RPC 계약
@@ -51,12 +51,12 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 
 | 메서드 | 매개변수 | 결과 |
 | --- | --- | --- |
-| `mask_file` | `input`, `output`, `options` | `{format, keyset_id, verified}`. CSV·Markdown은 복원 바이트가 일치할 때만 `verified: true`로 저장한다. Office는 어댑터 복원이 성공하면 저장하고 `verified: null`을 돌려준다. |
-| `restore_file` | `input`, `output`, `options`, `keyset_id` | `{format, keyset_id}`. 키셋 ID는 소문자 16진수 32자리다. |
+| `mask_file` | `input`, `output`, `options` | `{format, keyset_id, verified, sha256}`. CSV·Markdown은 복원 바이트가 일치할 때만 `verified: true`로 저장한다. Office는 어댑터 복원이 성공하면 저장하고 `verified: null`을 돌려준다. `sha256`은 가린 바이트의 소문자 16진수 64자리 해시다. |
+| `restore_file` | `input`, `output`, `options`, `keyset_id`, 선택 `expected_sha256` | `{format, keyset_id}`. 키셋 ID는 소문자 16진수 32자리다. 해시를 지정하면 복원에 사용할 바이트로 비교하고 불일치 시 `FILE_HASH_MISMATCH`로 종료한다. |
 
 두 메서드는 선택 필드 `identity: {input: [device, inode], output_parent: [device, inode]}`를 받는다. macOS 셸은 항상 이 필드를 보낸다. 사이드카는 연 파일과 폴더를 비교해 불일치하면 `FILE_UNAVAILABLE`로 종료한다.
 
-- 같은 형식의 절대 경로를 받는다. 지원 확장자는 `.docx`, `.hwpx`, `.xlsx`, `.csv`, `.md`, `.markdown`이다. 입력은 일반 파일이어야 하며 심볼릭 링크는 열지 않는다. 파일을 최대 16 MiB까지 읽는다. Office ZIP의 항목 수가 2,048개 또는 압축 해제 크기 합계가 64 MiB를 초과하면 파싱 전에 거부한다.
+- 같은 형식의 절대 경로를 받는다. 지원 확장자는 `.docx`, `.hwpx`, `.xlsx`, `.csv`, `.md`, `.markdown`이다. 입력은 일반 파일이어야 하며 심볼릭 링크는 열지 않는다. 16 MiB 파일 한도와 Office ZIP 한도 (2,048개 항목 또는 압축 해제 크기 합계 64 MiB)를 입력에 적용한다. 가린 결과도 바로 복원할 수 있도록 같은 한도를 검사한다.
 - CSV 가리기는 `header`, `columns`, `mode`를, XLSX 가리기는 `sheet`, `rows`, `columns`, `header_rows`, `mode`, `engine`을 받는다. 구간은 1부터 시작하는 포함 범위를 `[시작, 끝]`으로 보낸다. 복원에는 CSV `header` 또는 XLSX `engine` 값을 가리기 때와 맞춰 전달한다. 기본 동작에는 `{}`를 보낸다.
 - 결과는 출력 폴더의 임시 파일에 쓴 뒤 하드 링크로 공개한다. 기존 파일이나 링크가 있으면 `FILE_EXISTS`로 실패한다. 하드 링크를 지원하지 않는 폴더에는 `FILE_UNAVAILABLE`을 반환한다.
 - 필수 라이브러리가 없으면 `FILE_FORMAT_UNAVAILABLE`, 지원 확장자나 형식이 맞지 않으면 `FILE_FORMAT_UNSUPPORTED`를 반환한다. 한도 초과는 `FILE_TOO_LARGE`, 파싱 거부는 `FILE_INVALID`, 바이트 왕복 불일치는 `FILE_ROUND_TRIP_FAILED`, 키셋 ID가 저장소에 없으면 `FILE_KEYSET_MISSING`이다.

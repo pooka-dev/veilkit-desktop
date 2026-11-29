@@ -18,3 +18,4 @@
 | [0004](0004-pooka-design-tokens.md) | pooka 디자인 토큰과 컴포넌트를 복사해 사용 | Accepted |
 | [0005](0005-bundled-python.md) | Apple Silicon 설치본에 격리된 CPython 동봉 | Accepted |
 | [0006](0006-native-file-selection.md) | 네이티브 파일 선택과 저장 권한 | Accepted |
+| [0007](0007-bulk-manifest.md) | Rust 벌크 큐와 버전이 있는 manifest | Accepted |

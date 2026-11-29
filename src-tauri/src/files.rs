@@ -12,11 +12,11 @@ use crate::error::AppError;
 use crate::sidecar::Sidecar;
 
 const EXTENSIONS: &[&str] = &["docx", "hwpx", "xlsx", "csv", "md", "markdown"];
-const FILE_LIMIT: u64 = 16 * 1024 * 1024;
+pub(crate) const FILE_LIMIT: u64 = 16 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum Format {
+pub(crate) enum Format {
     Docx,
     Hwpx,
     Xlsx,
@@ -25,7 +25,7 @@ enum Format {
 }
 
 impl Format {
-    fn of(path: &Path) -> Result<Self, AppError> {
+    pub(crate) fn of(path: &Path) -> Result<Self, AppError> {
         match path
             .extension()
             .and_then(|value| value.to_str())
@@ -73,7 +73,7 @@ impl Default for FileSelection {
     }
 }
 
-fn unavailable() -> AppError {
+pub(crate) fn unavailable() -> AppError {
     AppError::new("FILE_UNAVAILABLE", "The input or output file is unavailable.")
 }
 
@@ -81,7 +81,7 @@ fn selection_changed() -> AppError {
     AppError::new("FILE_SELECTION_CHANGED", "The file selection has changed.")
 }
 
-fn selected_path(path: &Path) -> Result<PathBuf, AppError> {
+pub(crate) fn selected_path(path: &Path) -> Result<PathBuf, AppError> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
@@ -95,8 +95,14 @@ fn selected_path(path: &Path) -> Result<PathBuf, AppError> {
     Ok(path)
 }
 
-fn identity(metadata: &Metadata) -> [u64; 2] {
+pub(crate) fn identity(metadata: &Metadata) -> [u64; 2] {
     [metadata.dev(), metadata.ino()]
+}
+
+pub(crate) fn random_id() -> Result<String, AppError> {
+    let mut nonce = [0u8; 16];
+    getrandom::fill(&mut nonce).map_err(|_| unavailable())?;
+    Ok(nonce.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 impl FileSelection {
@@ -110,10 +116,8 @@ impl FileSelection {
         if metadata.len() > FILE_LIMIT {
             return Err(AppError::new("FILE_TOO_LARGE", "The file exceeds size limits."));
         }
-        let mut nonce = [0u8; 16];
-        getrandom::fill(&mut nonce).map_err(|_| unavailable())?;
         let selection = Selection {
-            id: nonce.iter().map(|byte| format!("{byte:02x}")).collect(),
+            id: random_id()?,
             name: path.file_name().unwrap().to_str().unwrap().to_owned(),
             format,
         };
@@ -142,7 +146,7 @@ impl FileSelection {
             .ok_or_else(selection_changed)
     }
 
-    fn begin_dialog(&self) -> Result<tokio::sync::SemaphorePermit<'_>, AppError> {
+    pub(crate) fn begin_dialog(&self) -> Result<tokio::sync::SemaphorePermit<'_>, AppError> {
         self.dialog
             .try_acquire()
             .map_err(|_| AppError::new("FILE_BUSY", "A file action is already open."))
@@ -264,7 +268,10 @@ pub async fn process_file(
     };
     let path = file.path();
     let (method, params) = approved_request(&input, path, operation)?;
-    let result = sidecar.call(method, params).await?;
+    let mut result = sidecar.call(method, params).await?;
+    if let Some(result) = result.as_object_mut() {
+        result.remove("sha256");
+    }
     let name = path.file_name().unwrap().to_str().unwrap().to_owned();
     Ok(Some(Processed { name, result }))
 }
