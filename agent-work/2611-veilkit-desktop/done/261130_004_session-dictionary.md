@@ -3,11 +3,12 @@ id: "261130_004_session-dictionary"
 date: "2026-11-30"
 task: "텍스트 가리기용 세션 사전"
 epic: "2611-veilkit-desktop"
-status: progress
+status: done
+completed-at: "2026-11-30"
 related-code: [app/src/features/text/, sidecar/src/veilkit_sidecar/methods.py]
 spec: [docs/specs/pages/text-workbench.md, docs/specs/modules/sidecar-rpc.md, docs/specs/flows/sidecar-lifecycle.md]
 adr: "0005"
-review: pending
+review: "passed (2026-11-30, rounds 3)"
 links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
 ---
 
@@ -25,9 +26,9 @@ links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
 
 ## Acceptance
 
-- [ ] 합성 단어가 일반 탐지와 함께 `DICTIONARY`로 확인되고 가리기 후 정확히 복원된다.
-- [ ] 사전 적용 전 입력이나 기존 키셋은 바뀌지 않는다. 앱 재실행 후 목록이 남지 않는다.
-- [ ] 의존성 미설치 또는 잘못된 목록에 고정 오류나 상태 안내가 표시된다.
+- [x] 합성 단어가 일반 탐지와 함께 `DICTIONARY`로 확인되고 가리기 후 정확히 복원된다.
+- [x] 사전 적용 전 입력이나 기존 키셋은 바뀌지 않는다. 앱 재실행 후 목록이 남지 않는다.
+- [x] 의존성 미설치 또는 잘못된 목록에 고정 오류나 상태 안내가 표시된다.
 
 ## 체크포인트
 
@@ -35,7 +36,8 @@ links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
   - 근거: `uv run --project sidecar --locked --extra files --with 'pyahocorasick>=2.3.1,<3' python -c …`로 선택 의존성 2.3.1에서 확인했다. 사전 없이 탐지되지 않는 합성 단어를 `DictionaryMatcher`로 `DICTIONARY` 위치에 얻고, 이메일과 함께 가린 뒤 임시 암호화 저장소에서 정확히 복원했다.
 - [x] CP-02 텍스트 RPC와 편집 컨트롤을 연결하고 잘못된 목록을 검사한다
   - 근거: `detect`·`mask_text`와 세션 사전 편집을 연결했다. `uv run --project sidecar --locked --extra files --no-sync python -m unittest discover -s sidecar/tests` 43개 통과. 잘못된 목록과 의존성 누락의 고정 오류, UTF-16 위치, 기존 토큰 보호를 확인했다. `npm run check`, 기존 화면 테스트 18개와 Ruff 검사 통과.
-- [ ] CP-03 실제 사이드카를 쓰는 화면 테스트, 사양과 독립 리뷰를 마무리한다
+- [x] CP-03 실제 사이드카를 쓰는 화면 테스트, 사양과 독립 리뷰를 마무리한다
+  - 근거: `npm test` 25개, 개발·동봉 Python의 사이드카 테스트 각각 46개, 잠금된 Rust 테스트 22개 통과. 화면·RPC·사이드카 시작 사양을 갱신했다. `fe38cad`의 최종 독립 리뷰에서 2차 지적이 해소됐고 새 결함과 차단 항목은 모두 0건이었다.
 
 ## 최종 사양
 
@@ -60,8 +62,8 @@ links: [agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md]
 - `npm run check`, `npm --workspace app run build` 통과. `npm test` 25개 통과. 세션 사전 테스트 6개는 실제 사이드카로 정상 왕복, 새 앱 화면과 사이드카 프로세스에서의 재실행, 오류·의존성 미설치와 실행 중 의존성의 누락·복구를 확인했다. jsdom에서는 모달 열기·닫기를 대체하고 복원 한도 오류의 UI 표시는 RPC 오류 대역으로 확인했다.
 - `cargo test --manifest-path src-tauri/Cargo.toml --locked` 22개 통과. 잠금 해제 macOS 키체인이 필요한 테스트 1개는 명령 기본 설정에 따라 제외됐다.
 - `npm run stage:sidecar` 통과. 동봉 CPython 3.12.12를 `PATH=/usr/bin:/bin`, `-I -B -X utf8`로 실행해 동일한 사이드카 테스트 46개 통과. DMG 재빌드는 생략했다.
+- 3차 독립 리뷰는 `c094c00..fe38cad`를 확인했다. 입력 수정, **다시 탐지**, 복구 직후 **가리기**에서 기존 사전이 다시 적용됐고, `DICTIONARY`·`EMAIL` 표시와 원문 복원이 일치했다. 의존성을 잃었을 때 일반 탐지로 돌아가는 동작, 출력 한도와 기존 토큰 보호도 유지됐다.
 
 ## 재개 메모
 
-- CP-03에 대해 두 차례 독립 리뷰를 받았다. 2차에서 추가로 발견한 의존성 복구 항목을 수정했으며, 독립 재확인이 남아 있다.
 - veilkit 011 이행 시 `analyze_text` 후보의 원문 범위와 `apply_text_review` 결과의 `source_*`·`output_*` 범위를 각각 원문·출력 기준 UTF-16으로 변환한다. `DictionaryMatcher` 경로의 후보는 `kind: DICTIONARY`, `sources: ("builtin",)`이므로 출처를 종류로 바꾸지 않는다. 일반 규칙과 겹치는 사전 단어는 병합 뒤 별도 출처로 보존되지 않는다.
