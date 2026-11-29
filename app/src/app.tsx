@@ -63,6 +63,7 @@ export function App() {
               ready={ready}
               dictionaryAvailable={ready ? sidecar.capabilities?.features.dictionary ?? false : null}
               onDictionaryUnavailable={sidecar.retry}
+              refreshCapabilities={sidecar.refreshCapabilities}
               onMasked={remember}
               onSendToRestore={sendToRestore}
             />

@@ -301,8 +301,8 @@ describe("session dictionary", () => {
     }
   });
 
-  it.each(["detect", "mask_text"] as const)(
-    "refreshes dictionary availability when %s discovers a replacement without the dependency",
+  it.each(["detect", "retry detection", "mask_text"] as const)(
+    "updates dictionary availability on dependency loss and recovery through %s",
     async (method) => {
       const switched = await SidecarBridge.start();
       harness.bridge = switched;
@@ -317,8 +317,8 @@ describe("session dictionary", () => {
         await screen.findByText("탐지 2건");
         await switched.restart({ withoutDictionary: true });
 
-        if (method === "detect") fireEvent.change(maskInput(), { target: { value: `${text}.` } });
-        else await user.click(maskButton());
+        if (method === "mask_text") await user.click(maskButton());
+        else fireEvent.change(maskInput(), { target: { value: `${text}.` } });
         expect(await screen.findByRole("button", { name: "세션 사전 사용 불가" })).toBeDisabled();
         await screen.findByText("적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.");
         await screen.findByText("탐지 1건");
@@ -330,6 +330,24 @@ describe("session dictionary", () => {
         const output = screen.getByRole("region", { name: "가린 텍스트" });
         expect(output.textContent).toContain("Project-Sapphire");
         expect(output.textContent).not.toContain("user@example.org");
+
+        await switched.restart({ withoutDictionary: false });
+        if (method === "detect") {
+          fireEvent.change(maskInput(), { target: { value: text } });
+          await screen.findByText("탐지 2건");
+        } else if (method === "retry detection") {
+          await user.click(screen.getByRole("button", { name: "다시 탐지" }));
+          await screen.findByText("탐지 2건");
+        }
+        await user.click(maskButton());
+        await screen.findByRole("button", { name: "세션 사전 (1)" });
+        await waitFor(() => {
+          const recovered = screen.getByRole("region", { name: "가린 텍스트" });
+          const labels = Array.from(recovered.querySelectorAll(".kind-chip"), (chip) => chip.getAttribute("data-label"));
+          expect(labels).toEqual(["DICTIONARY 1", "EMAIL 2"]);
+          expect(recovered.textContent).not.toContain("Project-Sapphire");
+        });
+        expect(screen.queryByText("적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.")).toBeNull();
       } finally {
         switched.stop();
       }

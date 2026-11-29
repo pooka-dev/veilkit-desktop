@@ -7,11 +7,12 @@ export type SidecarView = {
   capabilities: Capabilities | null;
   status: AppStatus | null;
   retry: () => void;
+  refreshCapabilities: () => Promise<Capabilities>;
 };
 
 /** The first `capabilities` call starts the sidecar and opens the keyset store. */
 export function useSidecar(): SidecarView {
-  const [view, setView] = useState<Omit<SidecarView, "retry">>({
+  const [view, setView] = useState<Omit<SidecarView, "retry" | "refreshCapabilities">>({
     state: "starting",
     error: null,
     capabilities: null,
@@ -19,12 +20,18 @@ export function useSidecar(): SidecarView {
   });
   const connecting = useRef(false);
 
+  const refreshCapabilities = useCallback(async () => {
+    const capabilities = await rpc("capabilities", {});
+    setView((previous) => previous.state === "ready" ? { ...previous, capabilities } : previous);
+    return capabilities;
+  }, []);
+
   const connect = useCallback(async () => {
     if (connecting.current) return;
     connecting.current = true;
     setView((previous) => ({ ...previous, state: "starting", error: null }));
     try {
-      const capabilities = await rpc("capabilities", {});
+      const capabilities = await refreshCapabilities();
       setView({ state: "ready", error: null, capabilities, status: await appStatus() });
     } catch (error) {
       const status = await appStatus().catch(() => null);
@@ -32,11 +39,11 @@ export function useSidecar(): SidecarView {
     } finally {
       connecting.current = false;
     }
-  }, []);
+  }, [refreshCapabilities]);
 
   useEffect(() => {
     void connect();
   }, [connect]);
 
-  return { ...view, retry: connect };
+  return { ...view, retry: connect, refreshCapabilities };
 }
