@@ -10,6 +10,9 @@ requires-python = ">=3.12"
 license = "MIT"
 dependencies = ["veilkit[encryption]"]
 
+[project.optional-dependencies]
+files = ["veilkit[docx,hwpx,xlsx]"]
+
 [tool.uv.sources]
 veilkit = { path = "../../veilkit-oss/packages/veilkit", editable = true }
 

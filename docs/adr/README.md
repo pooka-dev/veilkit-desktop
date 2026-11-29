@@ -16,3 +16,4 @@
 | [0002](0002-stdio-sidecar.md) | 표준 입출력 JSON-RPC 사이드카와 셸 중계 | Accepted |
 | [0003](0003-keyset-key-storage.md) | 키셋 키를 macOS 키체인에 보관 | Accepted |
 | [0004](0004-pooka-design-tokens.md) | pooka 디자인 토큰과 컴포넌트를 복사해 사용 | Accepted |
+| [0005](0005-bundled-python.md) | Apple Silicon 설치본에 격리된 CPython 동봉 | Accepted |

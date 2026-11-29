@@ -24,7 +24,7 @@ export type Capabilities = {
   veilkit: string;
   python: string;
   store_open: boolean;
-  limits: { text_chars: number };
+  limits: { text_chars: number; file_bytes: number };
   formats: Record<"text" | "docx" | "hwpx" | "xlsx" | "xlsx_umya" | "csv" | "markdown" | "image", boolean>;
   features: Record<"encryption" | "dictionary" | "korean_polish" | "rocksdb", boolean>;
 };

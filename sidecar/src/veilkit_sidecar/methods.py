@@ -19,6 +19,7 @@ from veilkit import (
     restore_with_spans,
 )
 
+from . import files
 from .errors import RpcError
 from .offsets import utf16_offsets
 from .tokens import TOKEN, find_malformed, shield, unshield
@@ -117,20 +118,14 @@ class Session:
 
     def capabilities(self, params: Params) -> dict[str, Any]:
         _fields(params)
-        native_formats = _installed("veilkit_native_formats")
         return {
             "veilkit": importlib.metadata.version("veilkit"),
             "python": platform.python_version(),
             "store_open": self._store is not None,
-            "limits": {"text_chars": MAX_TEXT_CHARS},
+            "limits": {"text_chars": MAX_TEXT_CHARS, "file_bytes": files.MAX_FILE_BYTES},
             "formats": {
                 "text": True,
-                "docx": _installed("docx"),
-                "hwpx": _installed("lxml"),
-                "xlsx": all(map(_installed, ("openpyxl", "defusedxml", "lxml"))),
-                "xlsx_umya": _installed("veilkit_native_xlsx"),
-                "csv": native_formats,
-                "markdown": native_formats,
+                **files.file_capabilities(),
                 "image": _installed("PIL"),
             },
             "features": {
@@ -140,6 +135,14 @@ class Session:
                 "rocksdb": _installed("rocksdict"),
             },
         }
+
+    def mask_file(self, params: Params) -> dict[str, Any]:
+        source, target, options = _fields(params, "input", "output", "options")
+        return files.mask_file(self._require_store(), source, target, options)
+
+    def restore_file(self, params: Params) -> dict[str, str]:
+        source, target, options, keyset_id = _fields(params, "input", "output", "options", "keyset_id")
+        return files.restore_file(self._require_store(), source, target, options, keyset_id)
 
     def detect(self, params: Params) -> dict[str, Any]:
         text = _text(params)
@@ -239,4 +242,6 @@ _METHODS = {
     "detect": Session.detect,
     "mask_text": Session.mask_text,
     "restore_text": Session.restore_text,
+    "mask_file": Session.mask_file,
+    "restore_file": Session.restore_file,
 }

@@ -19,7 +19,7 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 | 진입점 | 입력 또는 전제 조건 | 결과 | 오류 |
 | --- | --- | --- | --- |
 | `init` (셸 전용) | `key`: 32바이트 base64, `store`: 절대 경로. 세션당 한 번 | `{store, created, encryption: "AES-256-GCM"}`. 파일이 없거나 비어 있으면 새 암호화 저장소를 만든다. | `INVALID_PARAMS`, `ALREADY_INITIALIZED`, `KEYSET_AUTH_FAILED`, `STORE_UNAVAILABLE` |
-| `capabilities` | 없음. `init` 전에도 호출 가능 | veilkit·Python 버전, `store_open`, `limits.text_chars`, 형식별·기능별 설치 여부 | `INVALID_PARAMS` |
+| `capabilities` | 없음. `init` 전에도 호출 가능 | veilkit·Python 버전, `store_open`, `limits.text_chars`, `limits.file_bytes`, 형식별·기능별 설치 여부 | `INVALID_PARAMS` |
 | `detect` | `text` | `matches: [{start, end, kind}]` 오름차순, 겹치지 않음. 입력에 이미 있는 토큰 안은 탐지하지 않는다. 키셋을 쓰지 않는다. | `INVALID_PARAMS`, `INPUT_TOO_LARGE` |
 | `mask_text` | `text`, `init` 완료 | `{text, keyset_id, verified, spans: [{start, end, ordinal, kind}]}`. 입력에 이미 있는 토큰은 그대로 두고 그 밖의 탐지값만 새 키셋으로 가린다. `verified`는 이번 키셋만 복원했을 때 입력과 같은지다. 탐지 0건이면 `keyset_id: null`, `verified: null`이고 키셋을 쓰지 않는다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INTERNAL` |
 | `restore_text` | `text`, `init` 완료 | `{text, keysets, restored, unresolved, malformed}` (아래). 모든 키셋을 한 번에 복원하며 키셋을 읽기만 한다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INTERNAL` |
@@ -44,6 +44,22 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 | 사이드카 응답 줄을 해석할 수 없음 | 기다리던 모든 호출에 `SIDECAR_PROTOCOL`. 다음 호출에서 프로세스를 바꾼다 |
 
 화면 전송 계층(`app/src/lib/rpc.ts`)은 짝이 맞지 않는 UTF-16 서로게이트가 든 문자열을 보내지 않고 `MALFORMED_TEXT`로 실패한다. 셸의 JSON 파서가 그런 문자열을 거부하기 때문이다.
+
+## 내부 파일 메서드
+
+Python 사이드카는 `init` 이후 아래 요청을 처리한다. 화면의 `rpc` 허용 목록에는 두 메서드를 등록하지 않는다. 파일 작업대에서 연결할 때 Rust 셸이 사용자 선택을 검증한 경로만 전달해야 한다.
+
+| 메서드 | 매개변수 | 결과 |
+| --- | --- | --- |
+| `mask_file` | `input`, `output`, `options` | `{format, keyset_id, verified}`. CSV·Markdown은 복원 바이트가 일치할 때만 `verified: true`로 저장한다. Office는 어댑터 복원이 성공하면 저장하고 `verified: null`을 돌려준다. |
+| `restore_file` | `input`, `output`, `options`, `keyset_id` | `{format, keyset_id}`. 키셋 ID는 소문자 16진수 32자리다. |
+
+- 같은 형식의 절대 경로를 받는다. 지원 확장자는 `.docx`, `.hwpx`, `.xlsx`, `.csv`, `.md`, `.markdown`이다. 입력은 일반 파일이어야 하며 심볼릭 링크는 열지 않는다. 파일을 최대 16 MiB까지 읽는다. Office ZIP의 항목 수가 2,048개 또는 압축 해제 크기 합계가 64 MiB를 초과하면 파싱 전에 거부한다.
+- CSV 가리기는 `header`, `columns`, `mode`를, XLSX 가리기는 `sheet`, `rows`, `columns`, `header_rows`, `mode`, `engine`을 받는다. 구간은 1부터 시작하는 포함 범위를 `[시작, 끝]`으로 보낸다. 복원에는 CSV `header` 또는 XLSX `engine` 값을 가리기 때와 맞춰 전달한다. 기본 동작에는 `{}`를 보낸다.
+- 결과는 출력 폴더의 임시 파일에 쓴 뒤 하드 링크로 공개한다. 기존 파일이나 링크가 있으면 `FILE_EXISTS`로 실패한다. 하드 링크를 지원하지 않는 폴더에는 `FILE_UNAVAILABLE`을 반환한다.
+- 필수 라이브러리가 없으면 `FILE_FORMAT_UNAVAILABLE`, 지원 확장자나 형식이 맞지 않으면 `FILE_FORMAT_UNSUPPORTED`를 반환한다. 한도 초과는 `FILE_TOO_LARGE`, 파싱 거부는 `FILE_INVALID`, 바이트 왕복 불일치는 `FILE_ROUND_TRIP_FAILED`, 키셋 ID가 저장소에 없으면 `FILE_KEYSET_MISSING`이다.
+- CSV 어댑터는 줄바꿈을 CRLF로 통일하고 불필요한 따옴표를 제거할 수 있다. 원본 바이트가 바뀌는 경우 가린 파일은 공개하지 않는다.
+- 출력 저장에 실패하면 veilkit이 먼저 저장한 키셋이 남을 수 있다. 입력 파일과 키셋 ID의 짝은 호출자가 유지한다. 두 경로의 상위 폴더 접근 권한은 Rust 셸에서 파일 작업대를 연결할 때 확인한다.
 
 ## 흐름
 
@@ -85,7 +101,7 @@ veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할
 2. 토큰 형식이 공개 계약인지 veilkit 문서에 없다. 기존 토큰 보호, 복원 시 키셋 자동 인식, 원문 조회용 짧은 텍스트가 이 형식에 의존한다.
 3. 기존 토큰을 탐지에서 제외하는 옵션이 veilkit에 없어 사이드카가 표식 문자로 우회한다.
 4. 키셋 목록·삭제 API가 없어 앱이 특정 키셋을 파기할 수 없다.
-5. 저장하지 않고 결과만 보는 모드가 없다. 텍스트는 `detect`로 미리 보고, 파일 미리보기는 일회용 저장소로 우회할 예정이다.
+5. 이 사이드카에는 저장 없이 파일을 미리 보는 메서드가 없다. 텍스트는 `detect`로 미리 본다.
 6. 키셋 하나를 여러 호출이 함께 쓸 수 없다. 벌크에서 같은 값이 파일마다 다른 토큰이 된다.
 7. 사이드카는 요청을 하나씩 처리하므로 긴 작업이 탐지 요청을 기다리게 할 수 있다.
 

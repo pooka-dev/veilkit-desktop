@@ -275,6 +275,7 @@ impl Sidecar {
     }
 
     async fn start(&self) -> Result<Process, AppError> {
+        self.profile.launcher.as_ref().map_err(Clone::clone)?;
         prepare_data_dir(&self.profile)?;
         let store = self
             .profile
@@ -413,6 +414,32 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(restored["text"], json!("010-0000-0000"));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "requires an unlocked macOS login keychain"]
+    async fn restores_after_reopening_with_a_real_keychain_entry() {
+        const INPUT: &str = "지원 연락처 sample@example.org";
+        let directory = tempfile::tempdir().unwrap();
+        let suffix = directory.path().file_name().unwrap().to_str().unwrap();
+        let service = format!("io.github.pooka-dev.veilkit-desktop.test.{suffix}");
+        let entry = keyring::Entry::new(&service, crate::keystore::ACCOUNT).unwrap();
+        let profile = Profile::new(directory.path().join("profile"), KeySource::Keychain, &service);
+        let first = Sidecar::new(profile.clone());
+        let masked = first.call("mask_text", json!({"text": INPUT})).await;
+        drop(first);
+        let restored = match &masked {
+            Ok(masked) => {
+                let reopened = Sidecar::new(profile);
+                reopened.call("restore_text", json!({"text": masked["text"]})).await
+            }
+            Err(error) => Err(error.clone()),
+        };
+        let cleanup = entry.delete_credential();
+        assert_eq!(masked.unwrap()["verified"], json!(true));
+        assert_eq!(restored.unwrap()["text"], json!(INPUT));
+        cleanup.unwrap();
     }
 
     #[tokio::test(flavor = "multi_thread")]

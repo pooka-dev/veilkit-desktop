@@ -19,6 +19,15 @@ pub struct Launcher {
     pub args: Vec<String>,
 }
 
+impl Launcher {
+    fn python(program: PathBuf) -> Self {
+        let args = ["-I", "-B", "-X", "utf8", "-m", "veilkit_sidecar"]
+            .map(String::from)
+            .to_vec();
+        Self { program, args }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Profile {
     pub data_dir: PathBuf,
@@ -45,16 +54,28 @@ impl Profile {
             return Ok(Self::new(PathBuf::from(directory), KeySource::Ephemeral, identifier));
         }
         let data_dir = app.path().app_data_dir().map_err(|_| AppError::profile_unavailable())?;
-        Ok(Self::new(data_dir, KeySource::Keychain, identifier))
+        let profile = Self::new(data_dir, KeySource::Keychain, identifier);
+        #[cfg(not(debug_assertions))]
+        let profile = Self {
+            launcher: app
+                .path()
+                .resource_dir()
+                .ok()
+                .map(|path| path.join("sidecar/python/bin/python3.12"))
+                .filter(|path| path.is_file())
+                .map(Launcher::python)
+                .ok_or_else(AppError::not_bundled),
+            ..profile
+        };
+        Ok(profile)
     }
 }
 
 fn default_launcher() -> Result<Launcher, AppError> {
-    if cfg!(debug_assertions) {
+    if cfg!(any(debug_assertions, test)) {
         // `uv sync --project sidecar` creates this interpreter during development.
         let program = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sidecar/.venv/bin/python");
-        let args = ["-I", "-X", "utf8", "-m", "veilkit_sidecar"].map(String::from).to_vec();
-        Ok(Launcher { program, args })
+        Ok(Launcher::python(program))
     } else {
         Err(AppError::not_bundled())
     }

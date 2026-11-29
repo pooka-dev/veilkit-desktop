@@ -8,7 +8,7 @@ use crate::profile::{KeySource, Profile};
 
 pub type Key = Zeroizing<Vec<u8>>;
 
-const ACCOUNT: &str = "keyset-store-key";
+pub(crate) const ACCOUNT: &str = "keyset-store-key";
 const KEY_BYTES: usize = 32;
 
 enum Lookup {

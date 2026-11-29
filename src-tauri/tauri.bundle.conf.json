@@ -1,0 +1,13 @@
+{
+  "build": {
+    "beforeBuildCommand": "npm run stage:sidecar && npm --workspace app run build"
+  },
+  "bundle": {
+    "macOS": {
+      "signingIdentity": "-"
+    },
+    "resources": {
+      ".sidecar-bundle/": "sidecar/"
+    }
+  }
+}

@@ -2,7 +2,7 @@
 id: "261128_008_visual-check"
 date: "2026-11-28"
 task: "텍스트 작업대와 키체인 첫 실행을 실제 앱 창에서 확인"
-status: pending
+status: in-progress
 owner: "저장소 관리자"
 related-code: [app/src/, src-tauri/src/keystore.rs]
 links: [agent-work/2611-veilkit-desktop/progress/261128_001_scaffold.md, agent-work/2611-veilkit-desktop/progress/261128_002_keyset-store.md, agent-work/2611-veilkit-desktop/progress/261128_003_text-mask.md, agent-work/2611-veilkit-desktop/progress/261128_004_text-restore.md]
@@ -34,11 +34,15 @@ macOS 로그인 사용자. 키체인 항목 생성·조회 허용.
 
 ## 체크포인트
 
-- [ ] CP-01 첫 실행 상태 표시와 키체인 항목을 확인한다
+- [x] CP-01 첫 실행 상태 표시와 키체인 항목을 확인한다
+  - 근거: 시험용 식별자를 쓴 macOS 릴리스 앱의 WKWebView에서 `veilkit 0.1.0 · 준비됨`과 저장소 열림을 확인했다. 별도 키체인 항목 생성과 시험 후 정리를 확인했다.
 - [ ] CP-02 가리기·복원·깨진 토큰 경고를 확인한다
 - [ ] CP-03 좁은 창, 다크 모드, 칩 보기 선택 복사, 많은 탐지 건수의 입력 지연을 확인한다
 - [ ] CP-04 재실행 후 이전 키셋 복원을 확인한다
+- [x] CP-05 별도 시험용 macOS 키체인 서비스로 저장소를 열고 새 사이드카에서 이전 키셋을 읽는다
+  - 근거: `cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopening_with_a_real_keychain_entry -- --ignored` 1개 통과. 무작위 접미사의 서비스와 임시 저장소로 합성 텍스트 왕복을 확인하고, 시험용 키체인 항목을 삭제했다.
 
 ## 재개 메모
 
 - 2026-11-28 등록. 실제 개인정보 대신 합성 샘플만 사용한다. 스크린샷을 남길 때는 다른 창이 찍히지 않게 창만 캡처한다(⇧⌘4 → 스페이스).
+- 2026-11-29 실제 macOS 키체인에서 키 생성과 새 Rust 사이드카 인스턴스의 재사용을 검증했다. 실제 창의 합성 샘플 조작 자동 확인은 제한 시간 안에 완료되지 않았다. 가리기·복원 화면 조작, 클립보드, 좁은 창·다크 모드, 입력 지연, 실제 앱 재실행은 CP-02–04에 남아 있다.

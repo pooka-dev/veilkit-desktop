@@ -56,6 +56,24 @@ cargo test --manifest-path src-tauri/Cargo.toml     # 사이드카 왕복과 재
 
 화면 테스트와 Rust 테스트는 `sidecar/.venv`가 필요하므로 `uv sync --project sidecar`를 먼저 실행합니다.
 
+단일 파일 사이드카 검증에는 Office extras와 CSV·Markdown 네이티브 휠도 설치합니다.
+
+```sh
+uv sync --project sidecar --locked --extra files
+sh scripts/build-file-formats.sh
+uv run --project sidecar --locked --extra files python -m unittest discover -s sidecar/tests
+```
+
+실제 macOS 키체인 검증은 잠금 해제된 로그인 세션에서 별도로 실행합니다. 시험용 서비스 이름과 임시 저장소를 사용합니다.
+
+```sh
+cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopening_with_a_real_keychain_entry -- --ignored
+```
+
+## 로컬 설치본 빌드
+
+Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
+
 ## 구조
 
 | 경로 | 내용 |

@@ -19,9 +19,10 @@ veilkit은 로컬 Python 라이브러리이며 데스크톱 앱 패키징을 목
 | [261128_002_keyset-store](progress/261128_002_keyset-store.md) | 키체인 키와 암호화 키셋 저장소 | progress |
 | [261128_003_text-mask](progress/261128_003_text-mask.md) | 텍스트 가리기 화면 | progress |
 | [261128_004_text-restore](progress/261128_004_text-restore.md) | 텍스트 복원 화면 | progress |
-| [261128_005_file-workbench](pending/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | pending |
-| [261128_006_bulk](pending/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | pending |
-| [261128_007_packaging](pending/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | pending |
+| [261128_005_file-workbench](progress/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | progress |
+| [261128_006_bulk](progress/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | progress |
+| [261128_007_packaging](progress/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | progress |
+| [261128_008_visual-check](../manual-task/261128_008_visual-check.md) | 실제 앱 창과 키체인 검증 | in-progress |
 
 ## 백로그
 
