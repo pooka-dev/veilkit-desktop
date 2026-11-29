@@ -4,6 +4,7 @@ import base64
 import binascii
 import importlib.metadata
 import importlib.util
+import json
 import platform
 import re
 import sqlite3
@@ -14,6 +15,7 @@ from veilkit import (
     DictionaryMatcher,
     KeysetAuthenticationError,
     KeysetNotFoundError,
+    PiiMatch,
     SQLiteKeysetStore,
     detect_pii,
     pseudonymize,
@@ -27,9 +29,14 @@ from .offsets import utf16_offsets
 from .tokens import TOKEN, find_malformed, shield, unshield
 
 MAX_TEXT_CHARS = 8 * 1024 * 1024
+# Match the Rust shell's MAX_REQUEST_BYTES and reserve the envelope with its longest u64 ID.
+MAX_RESTORE_JSON_TEXT_BYTES = 30 * 1024 * 1024 - len(
+    b'{"jsonrpc":"2.0","id":18446744073709551615,"method":"restore_text","params":{"text":""}}'
+)
 MAX_DICTIONARY_TERMS = 100
 MAX_DICTIONARY_TERM_CHARS = 128
 _INVALID_TERM_CHARS = re.compile(r"[\r\n\ud800-\udfff]")
+_TOKEN_FIXED_CHARS = len(f"[[veilkit:{'0' * 32}:]]")
 Params = dict[str, Any]
 
 
@@ -94,6 +101,35 @@ def _shielded(text: str, terms: list[str]) -> tuple[str, list[str], str]:
         return shield(text, excluded="".join(terms))
     except ValueError:
         raise RpcError("INVALID_PARAMS") from None
+
+
+def _json_text_size(text: str) -> int:
+    return len(json.dumps(text, ensure_ascii=False).encode("utf-8")) - 2
+
+
+def _check_mask_size(text: str, matches: list[PiiMatch]) -> None:
+    # veilkit assigns ordinals to distinct originals in encounter order and reuses them for duplicates.
+    token_widths: dict[str, int] = {}
+    output_chars = len(text)
+    for match in matches:
+        original = text[match.start : match.end]
+        width = token_widths.setdefault(original, _TOKEN_FIXED_CHARS + len(str(len(token_widths) + 1)))
+        output_chars += width - len(original)
+    if output_chars > MAX_TEXT_CHARS:
+        raise RpcError("MASK_OUTPUT_TOO_LARGE")
+
+    # JSON might take up to six bytes for a code point (e.g. an escaped NUL).
+    if output_chars * 6 <= MAX_RESTORE_JSON_TEXT_BYTES:
+        return
+    output_bytes = 0
+    cursor = 0
+    for match in matches:
+        output_bytes += _json_text_size(text[cursor : match.start])
+        output_bytes += token_widths[text[match.start : match.end]]
+        cursor = match.end
+    output_bytes += _json_text_size(text[cursor:])
+    if output_bytes > MAX_RESTORE_JSON_TEXT_BYTES:
+        raise RpcError("MASK_OUTPUT_TOO_LARGE")
 
 
 def _lookup(
@@ -211,6 +247,7 @@ class Session:
         matches = detect_pii(shielded, dictionary=dictionary)
         if not matches:
             return {"text": text, "keyset_id": None, "spans": [], "verified": None}
+        _check_mask_size(text, matches)
         masked = pseudonymize(shielded, store, dictionary=dictionary)
         try:
             output = unshield(masked.text, existing, marker)

@@ -172,6 +172,19 @@ describe("text masking", () => {
     expect(await screen.findByText(/짝이 맞지 않는 문자/)).toBeInTheDocument();
     expect(screen.getByText("탐지하지 못했습니다")).toBeInTheDocument();
   });
+
+  it("asks the user to split text when its masked output would exceed the restore limit", async () => {
+    const user = await renderReady();
+    const text = "user@example.org";
+    const input = maskInput() as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: text } });
+    await screen.findByText("탐지 1건");
+    harness.failOnce = { method: "mask_text", code: "MASK_OUTPUT_TOO_LARGE" };
+    await user.click(maskButton());
+    await screen.findByText("가린 결과가 복원 한도를 넘습니다. 텍스트를 나눠 가리세요.");
+    expect(input.value).toBe(text);
+    expect(screen.getByRole("button", { name: "출력 복사" })).toBeDisabled();
+  });
 });
 
 describe("session dictionary", () => {
@@ -287,6 +300,41 @@ describe("session dictionary", () => {
       withoutDictionary.stop();
     }
   });
+
+  it.each(["detect", "mask_text"] as const)(
+    "refreshes dictionary availability when %s discovers a replacement without the dependency",
+    async (method) => {
+      const switched = await SidecarBridge.start();
+      harness.bridge = switched;
+      try {
+        const user = await renderReady();
+        const text = "Project-Sapphire / user@example.org";
+        const before = switched.storeBytes();
+        await user.click(dictionaryButton());
+        fireEvent.change(dictionaryEditor().getByRole("textbox"), { target: { value: "Project-Sapphire" } });
+        await user.click(dictionaryEditor().getByRole("button", { name: "사전 적용" }));
+        fireEvent.change(maskInput(), { target: { value: text } });
+        await screen.findByText("탐지 2건");
+        await switched.restart({ withoutDictionary: true });
+
+        if (method === "detect") fireEvent.change(maskInput(), { target: { value: `${text}.` } });
+        else await user.click(maskButton());
+        expect(await screen.findByRole("button", { name: "세션 사전 사용 불가" })).toBeDisabled();
+        await screen.findByText("적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.");
+        await screen.findByText("탐지 1건");
+        expect(switched.storeBytes()).toBe(before);
+        expect(screen.queryByRole("region", { name: "가린 텍스트" })).toBeNull();
+
+        await user.click(maskButton());
+        await screen.findByText("복원하면 원문과 정확히 일치합니다");
+        const output = screen.getByRole("region", { name: "가린 텍스트" });
+        expect(output.textContent).toContain("Project-Sapphire");
+        expect(output.textContent).not.toContain("user@example.org");
+      } finally {
+        switched.stop();
+      }
+    },
+  );
 });
 
 describe("text restoring", () => {

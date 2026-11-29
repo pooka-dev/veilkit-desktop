@@ -23,7 +23,7 @@ export class SidecarBridge {
   private readonly pending = new Map<number, Pending>();
   private nextId = 1;
 
-  private constructor(private readonly withoutDictionary: boolean) {
+  private constructor(private withoutDictionary: boolean) {
     if (!existsSync(PYTHON)) throw new Error("Run `uv sync --project sidecar` before the screen tests.");
     this.directory = mkdtempSync(join(tmpdir(), "veilkit-screen-"));
     this.store = join(this.directory, "keysets.sqlite3");
@@ -59,10 +59,11 @@ export class SidecarBridge {
     await this.send("init", { key: this.key, store: this.store });
   }
 
-  async restart() {
+  async restart({ withoutDictionary = this.withoutDictionary } = {}) {
     const exited = once(this.child, "exit");
     this.child.kill();
     await exited;
+    this.withoutDictionary = withoutDictionary;
     this.child = this.spawn();
     await this.init();
   }

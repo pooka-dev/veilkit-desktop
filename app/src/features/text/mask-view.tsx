@@ -15,6 +15,7 @@ import { INPUT_PANE, Workbench } from "./workbench";
 
 /** Above this length, typing no longer triggers detection. Detection of ~1 MiB takes up to ~33 ms. */
 const LIVE_LIMIT = 1_000_000;
+const EMPTY_DICTIONARY: readonly string[] = [];
 
 type Input = { text: string; dictionary: readonly string[] };
 type ForInput<T> = { input: Input; value: T };
@@ -26,13 +27,14 @@ function sameInput(previous: Input | undefined, current: Input): boolean {
 type MaskViewProps = {
   ready: boolean;
   dictionaryAvailable: boolean | null;
+  onDictionaryUnavailable: () => void;
   onMasked: (result: MaskResult) => void;
   onSendToRestore: (text: string) => void;
 };
 
-export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore }: MaskViewProps) {
+export function MaskView({ ready, dictionaryAvailable, onDictionaryUnavailable, onMasked, onSendToRestore }: MaskViewProps) {
   const [text, setText] = useState("");
-  const [dictionary, setDictionary] = useState<readonly string[]>([]);
+  const [dictionary, setDictionary] = useState(EMPTY_DICTIONARY);
   const [detection, setDetection] = useState<ForInput<Match[]> | null>(null);
   const [detectError, setDetectError] = useState<ForInput<AppError> | null>(null);
   const [outcome, setOutcome] = useState<ForInput<MaskResult> | null>(null);
@@ -40,7 +42,9 @@ export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<"chips" | "raw">("chips");
   const latestDetection = useRef(0);
-  const input = useMemo<Input>(() => ({ text, dictionary }), [text, dictionary]);
+  const dictionaryInactive = dictionaryAvailable === false && dictionary.length > 0;
+  const activeDictionary = dictionaryInactive ? EMPTY_DICTIONARY : dictionary;
+  const input = useMemo<Input>(() => ({ text, dictionary: activeDictionary }), [text, activeDictionary]);
   const live = text.length <= LIVE_LIMIT;
 
   const detect = useCallback(async (input: Input, cancelled: () => boolean = () => false) => {
@@ -50,9 +54,13 @@ export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore
       const { matches } = await rpc("detect", input);
       if (!cancelled() && request === latestDetection.current) setDetection({ input, value: matches });
     } catch (error) {
-      if (!cancelled() && request === latestDetection.current) setDetectError({ input, value: toAppError(error) });
+      if (!cancelled() && request === latestDetection.current) {
+        const failure = toAppError(error);
+        setDetectError({ input, value: failure });
+        if (failure.code === "DICTIONARY_UNAVAILABLE") onDictionaryUnavailable();
+      }
     }
-  }, []);
+  }, [onDictionaryUnavailable]);
 
   useEffect(() => {
     if (!ready || !live || !input.text) return;
@@ -68,10 +76,10 @@ export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore
   const failed = detectError && sameInput(detectError.input, input) ? detectError.value : null;
   const waiting = text !== "" && ready && live && !detected && !failed;
   // While a live request is on its way, keep the previous highlights instead of flashing them off.
-  const matches = (detected || waiting) && detection?.input.dictionary === dictionary ? detection.value : [];
+  const matches = (detected || waiting) && detection?.input.dictionary === activeDictionary ? detection.value : [];
   const highlights = useMemo<Highlight[]>(() => matches.map((match) => ({ ...match, tone: match.kind })), [matches]);
   const canMask = ready && !busy && text !== "" && (!detected || matches.length > 0);
-  const dictionaryChanged = outcome !== null && outcome.input.dictionary !== dictionary;
+  const dictionaryChanged = outcome !== null && outcome.input.dictionary !== activeDictionary;
   const stale = outcome !== null && !sameInput(outcome.input, input);
   const currentMaskError = maskError && sameInput(maskError.input, input) ? maskError.value : null;
 
@@ -94,7 +102,9 @@ export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore
       setOutcome({ input, value: result });
       onMasked(result);
     } catch (error) {
-      setMaskError({ input, value: toAppError(error) });
+      const failure = toAppError(error);
+      setMaskError({ input, value: failure });
+      if (failure.code === "DICTIONARY_UNAVAILABLE") onDictionaryUnavailable();
     } finally {
       setBusy(false);
     }
@@ -129,6 +139,7 @@ export function MaskView({ ready, dictionaryAvailable, onMasked, onSendToRestore
         }
         footer={
           <>
+            {dictionaryInactive && <Notice tone="warning">적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.</Notice>}
             <KindSummary kinds={matches.map((match) => match.kind)} label="종류별 탐지 건수" />
             {!live && !detected && (
               <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(input)}>

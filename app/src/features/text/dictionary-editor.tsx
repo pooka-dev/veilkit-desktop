@@ -107,6 +107,7 @@ export function DictionaryEditor({ available, terms, onApply }: DictionaryEditor
                 <Notice tone="danger">{describeError({ code: "INVALID_DICTIONARY", message: "" })}</Notice>
               </div>
             )}
+            {unavailable && <Notice tone="warning">{describeError({ code: "DICTIONARY_UNAVAILABLE", message: "" })}</Notice>}
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => dialog.current?.close()}>취소</Button>

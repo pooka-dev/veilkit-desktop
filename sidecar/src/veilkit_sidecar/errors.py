@@ -23,6 +23,7 @@ _CATALOG = {
     "FILE_HASH_MISMATCH": (-32014, "The file does not match its recorded checksum."),
     "INVALID_DICTIONARY": (-32015, "The session dictionary is invalid."),
     "DICTIONARY_UNAVAILABLE": (-32016, "The session dictionary dependency is unavailable."),
+    "MASK_OUTPUT_TOO_LARGE": (-32017, "The masked text exceeds the restore limit."),
 }
 
 

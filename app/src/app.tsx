@@ -62,6 +62,7 @@ export function App() {
             <MaskView
               ready={ready}
               dictionaryAvailable={ready ? sidecar.capabilities?.features.dictionary ?? false : null}
+              onDictionaryUnavailable={sidecar.retry}
               onMasked={remember}
               onSendToRestore={sendToRestore}
             />

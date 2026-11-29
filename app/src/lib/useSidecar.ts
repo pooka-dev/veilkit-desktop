@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { appStatus, rpc, toAppError, type AppError, type AppStatus, type Capabilities } from "./rpc";
 
 export type SidecarView = {
@@ -17,8 +17,11 @@ export function useSidecar(): SidecarView {
     capabilities: null,
     status: null,
   });
+  const connecting = useRef(false);
 
   const connect = useCallback(async () => {
+    if (connecting.current) return;
+    connecting.current = true;
     setView((previous) => ({ ...previous, state: "starting", error: null }));
     try {
       const capabilities = await rpc("capabilities", {});
@@ -26,6 +29,8 @@ export function useSidecar(): SidecarView {
     } catch (error) {
       const status = await appStatus().catch(() => null);
       setView({ state: "failed", error: toAppError(error), capabilities: null, status });
+    } finally {
+      connecting.current = false;
     }
   }, []);
 
@@ -33,5 +38,5 @@ export function useSidecar(): SidecarView {
     void connect();
   }, [connect]);
 
-  return { ...view, retry: () => void connect() };
+  return { ...view, retry: connect };
 }
