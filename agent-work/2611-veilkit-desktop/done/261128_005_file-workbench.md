@@ -3,11 +3,12 @@ id: "261128_005_file-workbench"
 date: "2026-11-28"
 task: "단일 파일 가리기·복원"
 epic: "2611-veilkit-desktop"
-status: progress
+status: done
+completed-at: "2026-11-30"
 related-code: [app/src/features/files/, src-tauri/src/files.rs, sidecar/src/veilkit_sidecar/files.py, sidecar/tests/test_files.py]
 spec: [docs/specs/modules/sidecar-rpc.md, docs/specs/pages/file-workbench.md]
 adr: "0006"
-review: "사이드카 선행 코드 독립 리뷰 2회 통과. Rust 경로 승인과 파일 화면 변경의 독립 리뷰 대기"
+review: "passed (2026-11-30, rounds 3)"
 links: []
 ---
 
@@ -40,7 +41,8 @@ DOCX, HWPX, XLSX, CSV, Markdown 파일 하나를 끌어놓거나 골라 같은 �
   - 근거: Rust 테스트에서 내보내는 선택 정보, 경로 문자열·이전 ID 거부, 비정규 파일과 크기 제한, 실제 사이드카 Markdown 왕복을 확인했다. 입력과 출력 폴더 교체는 사이드카 테스트에서 거부했다.
 - [x] CP-03 화면에서 파일 형식과 옵션을 선택하고 가리기·복원을 왕복 검증한다
   - 근거: `npm test` 17개 중 파일 작업대 2개에서 CSV 가리기·복원 옵션, 키셋 ID와 결과, 미설치 형식과 한도 안내를 확인했다. 파일 5종 바이트·구조 검사는 사이드카 38개에서 통과했다.
-- [ ] CP-04 추가한 셸 권한 경계와 화면의 독립 리뷰를 통과한다
+- [x] CP-04 추가한 셸 권한 경계와 화면의 독립 리뷰를 통과한다
+  - 근거: `fa6c4d9`의 네이티브 선택·드롭, Rust 발급 ID, 사이드카 inode 검사와 새 출력의 원자적 공개를 독립 리뷰했다. 일반 RPC에서 `init`, `mask_file`, `restore_file` 호출 거부와 출력 링크 및 원본 덮어쓰기 거부를 Rust·사이드카 테스트로 확인했다. 추가 차단 항목은 없었다.
 
 ## 최종 사양
 
@@ -62,7 +64,7 @@ DOCX, HWPX, XLSX, CSV, Markdown 파일 하나를 끌어놓거나 골라 같은 �
 - `npm run check`, `npm --workspace app run build` 통과. `npm test` 17개 통과.
 - `cargo fmt --manifest-path src-tauri/Cargo.toml --check`, `cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings` 통과. `cargo test --manifest-path src-tauri/Cargo.toml --locked` 16개 통과, 키체인 수동 테스트 1개 제외.
 
-## 재개 메모
+## 독립 리뷰
 
-- 2026-11-30 Rust 파일 경로 승인과 파일 작업대 연결을 마쳤다. 특별히 검토할 경계는 창에서 들어오는 승인, 입력·출력 폴더 교체, 결과 덮어쓰기다. 다음은 CP-04 독립 리뷰다.
-- 설치본 파일 의존성은 261128_007에, 네이티브 창·편집기 검증은 261130_001에 기록한다.
+- `src-tauri/src/files.rs`의 선택 입력·저장 경로 승인, `src-tauri/src/commands.rs`의 화면 RPC 목록, `src-tauri/capabilities/default.json`의 `main` 창 범위, `sidecar/src/veilkit_sidecar/files.py`의 식별자·덮어쓰기 검사를 대조했다. 파일 작업대와 지원 어댑터의 확인 범위에서 새 차단 결함을 발견하지 못했다.
+- 리뷰 검증에서 사이드카 39개, 화면 18개, Rust 22개와 `npm run check`가 통과했다. 키체인 실기 테스트 1개는 자동 검사에서 제외됐다. 실제 Finder·Office 검증은 261130_001에 기록한다.
