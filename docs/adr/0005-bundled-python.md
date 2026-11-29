@@ -11,7 +11,7 @@
 ## 결정
 
 - macOS Apple Silicon용 CPython 3.12.12를 uv로 확보하고 Tauri 앱의 `sidecar/python` 리소스에 넣는다.
-- 레지스트리 의존성은 `sidecar/uv.lock`에서 내보내 해시 검증을 거쳐 설치한다. veilkit과 사이드카는 소스 사본에서 휠을 빌드해 편집 가능 설치 없이 넣는다.
+- CPython 표준 라이브러리를 복사할 때 관리 인터프리터의 전역 `site-packages`는 제외한다. 빈 위치에 `sidecar/uv.lock`의 레지스트리 의존성을 해시 검증 후 설치한다. veilkit과 사이드카는 소스 사본에서 휠을 빌드해 편집 가능 설치 없이 넣는다.
 - Rust는 릴리스에서 Tauri 리소스 경로로 실행 파일을 찾는다. 실행 환경을 비우고 CPython 격리 모드와 바이트코드 파일 생성 금지 옵션을 쓴다.
 - `npm run build`는 로컬 검증용 임시 서명을 적용한다. 외부 배포용 서명·공증은 별도 작업이다.
 

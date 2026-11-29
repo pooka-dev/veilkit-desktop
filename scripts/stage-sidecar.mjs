@@ -26,7 +26,13 @@ try {
   const interpreter = join(pythonRoot, "bin", "python3.12");
   mkdirSync(dirname(interpreter), { recursive: true });
   copyFileSync(installed, interpreter);
-  cpSync(join(source, "lib"), join(pythonRoot, "lib"), { recursive: true, dereference: true });
+  const sourceLib = join(source, "lib");
+  const sourcePackages = join(sourceLib, `python${version.split(".").slice(0, 2).join(".")}`, "site-packages");
+  cpSync(sourceLib, join(pythonRoot, "lib"), {
+    recursive: true,
+    dereference: true,
+    filter: (path) => path !== sourcePackages,
+  });
 
   const target = capture(interpreter, ["-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"]);
   if (!target.startsWith(pythonRoot + sep)) {
