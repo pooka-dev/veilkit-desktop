@@ -2,6 +2,7 @@
 
 import re
 from bisect import bisect_right
+from itertools import chain
 
 # veilkit's restorable token, `[[veilkit:<keyset_id>:<ordinal>]]`. Ordinals stay within nine digits so they
 # fit JavaScript numbers; longer ones are reported as malformed instead.
@@ -13,7 +14,7 @@ _LOOSE = re.compile(
     re.IGNORECASE,
 )
 MAX_MALFORMED = 500
-_MARKERS = range(0xE000, 0xF900)
+_MARKER_RANGES = (range(0xE000, 0xF900), range(0xF0000, 0xFFFFE), range(0x100000, 0x10FFFE))
 
 
 def find_malformed(text: str, exclude: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -32,18 +33,25 @@ def find_malformed(text: str, exclude: list[tuple[int, int]]) -> list[tuple[int,
     return found
 
 
-def shield(text: str) -> tuple[str, list[str], str]:
+def shield(text: str, *, excluded: str = "") -> tuple[str, list[str], str]:
     """Hide existing tokens behind same-length runs of an unused private-use character.
 
     Detection rules never match these characters, so digits inside an existing keyset ID are not
     masked again, and keyword distances stay the same as in the original text.
+    Exclude dictionary characters as well so literal matching cannot alter a shielded token.
     """
     tokens = [match[0] for match in TOKEN.finditer(text)]
     if not tokens:
         return text, [], ""
-    marker = next((chr(code) for code in _MARKERS if chr(code) not in text), None)
-    if marker is None:
-        raise ValueError("No private-use character is free in this text")
+    marker = "\ue000"
+    if marker in text or marker in excluded:
+        used = set(text)
+        used.update(excluded)
+        marker = next(
+            (character for character in map(chr, chain.from_iterable(_MARKER_RANGES)) if character not in used), ""
+        )
+        if not marker:
+            raise ValueError("No private-use character is free in this text")
     return TOKEN.sub(lambda match: marker * len(match[0]), text), tokens, marker
 
 

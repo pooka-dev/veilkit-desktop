@@ -15,19 +15,23 @@ veilkit은 로컬 Python 라이브러리이며 데스크톱 앱 패키징을 목
 
 | ID | 제목 | 상태 |
 | --- | --- | --- |
-| [261128_001_scaffold](progress/261128_001_scaffold.md) | 저장소 골격과 사이드카 왕복 | progress |
-| [261128_002_keyset-store](progress/261128_002_keyset-store.md) | 키체인 키와 암호화 키셋 저장소 | progress |
-| [261128_003_text-mask](progress/261128_003_text-mask.md) | 텍스트 가리기 화면 | progress |
-| [261128_004_text-restore](progress/261128_004_text-restore.md) | 텍스트 복원 화면 | progress |
-| [261128_005_file-workbench](pending/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | pending |
-| [261128_006_bulk](pending/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | pending |
-| [261128_007_packaging](pending/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | pending |
+| [261128_001_scaffold](done/261128_001_scaffold.md) | 저장소 골격과 사이드카 왕복 | done |
+| [261128_002_keyset-store](done/261128_002_keyset-store.md) | 키체인 키와 암호화 키셋 저장소 | done |
+| [261128_003_text-mask](done/261128_003_text-mask.md) | 텍스트 가리기 화면 | done |
+| [261128_004_text-restore](done/261128_004_text-restore.md) | 텍스트 복원 화면 | done |
+| [261128_005_file-workbench](done/261128_005_file-workbench.md) | 단일 파일 가리기·복원 | done |
+| [261128_006_bulk](done/261128_006_bulk.md) | 폴더 벌크 처리와 manifest | done |
+| [261128_007_packaging](done/261128_007_packaging.md) | CPython 동봉과 macOS 설치본 | done |
+| [261128_008_visual-check](../manual-task/261128_008_visual-check.md) | 실제 앱 창과 키체인 검증 | in-progress |
+| [261130_001_file-window-check](../manual-task/261130_001_file-window-check.md) | 네이티브 파일·벌크 작업대와 Office 편집기 검증 | pending |
+| [261130_002_clean-install-check](../manual-task/261130_002_clean-install-check.md) | 개발 도구 없는 macOS 설치와 왕복 검증 | pending |
+| [261130_003_distribution-signing](../manual-task/261130_003_distribution-signing.md) | 외부 배포용 macOS 서명·공증 | pending |
+| [261130_004_session-dictionary](done/261130_004_session-dictionary.md) | 텍스트 가리기용 세션 사전 | done |
 
 ## 백로그
 
 - 클립보드 전역 단축키와 메뉴 막대 메뉴 (P1)
 - 이미지 영역 가리기 편집기 (P1)
-- 사전 편집과 `DictionaryMatcher` 연결 (P1)
 - `ProsePolisher` 문법 보정 비교 (P1, Kiwi 설치 여부 확인 필요)
 - 감시 폴더, Finder 빠른 동작 (P2)
 - RocksDB 저장소, PDF·OCR (P2, veilkit 출시 이후)

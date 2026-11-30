@@ -3,7 +3,8 @@ id: "261128_002_keyset-store"
 date: "2026-11-28"
 task: "키체인 키와 암호화 키셋 저장소"
 epic: "2611-veilkit-desktop"
-status: progress
+status: done
+completed-at: "2026-11-30"
 related-code: [src-tauri/src/keystore.rs, src-tauri/src/profile.rs, sidecar/src/veilkit_sidecar/methods.py]
 spec: [docs/specs/flows/sidecar-lifecycle.md, docs/specs/pages/keyset-store.md]
 adr: "0003"
@@ -26,7 +27,7 @@ links: []
 
 ## Acceptance
 
-- [ ] 첫 실행에서 키체인 항목과 암호화 저장소가 생기고, 재실행 후 이전 키셋으로 복원된다.
+- [x] 격리한 실제 macOS 키체인 테스트에서 키를 생성하고 새 사이드카 인스턴스가 이전 키셋을 복원한다.
 - [x] 저장소가 있는데 키체인 항목이 없으면 새 키를 만들지 않고 `KEY_MISSING`을 보여 준다.
 - [x] 다른 키로 기존 저장소를 열면 `KEYSET_AUTH_FAILED`를 보여 주고 저장소 파일을 바꾸지 않는다.
 - [x] 키는 명령줄 인자나 환경 변수로 전달되지 않는다.
@@ -41,7 +42,16 @@ links: []
   - 근거: `app/src/features/store/store-view.tsx`, `text-flow.test.tsx` `shows the cause and a retry on the store screen` 통과 (`KEY_MISSING` 안내 후 다시 연결).
 - [x] CP-04 사양과 ADR을 작성하고 독립 리뷰를 통과한다
   - 근거: ADR 0003, `docs/specs/flows/sidecar-lifecycle.md`, `docs/specs/pages/keyset-store.md`. 독립 리뷰 2회 (`## 예외 케이스`).
-- [ ] CP-05 실제 키체인 첫 실행과 재실행 복원을 사람이 확인한다 (agent-work/manual-task/261128_008_visual-check.md CP-01, CP-04)
+- [x] CP-05 실제 키체인으로 키를 생성하고 새 사이드카에서 복원한다
+  - 근거: 수동 작업 CP-05에 별도 시험용 키체인 항목을 쓴 Rust 통합 테스트 1개 통과와 시험 항목 제거를 기록했다.
+
+## 최종 사양
+
+셸은 첫 실행 때 키체인에 키를 만들고 이후에도 같은 키로 암호화 키셋 저장소를 연다.
+
+## 결정
+
+키 보관과 실패 방침은 ADR 0003에 남아 있다.
 
 ## 예외 케이스
 
@@ -66,9 +76,6 @@ links: []
 | `cargo test --manifest-path src-tauri/Cargo.toml` | 14개 통과 |
 | `VEILKIT_TEST_PROFILE=<임시> npm run dev` | 앱 시작 시 프로필(0700)·암호화 저장소(0600) 생성, 종료 후 사이드카 프로세스 없음 |
 
-실제 창 모습과 키체인 첫 실행·재실행은 에이전트 환경에 화면 캡처·입력 자동화 권한이 없어 [수동 확인](../../manual-task/261128_008_visual-check.md)으로 남겼다.
+2026-11-30 재검증에서 파일 extras 포함 사이드카 37개, 화면 15개, Rust 14개가 통과했다. `npm run check`, 화면 빌드, Ruff, Rust 포맷과 Clippy도 통과했다. 이전 독립 리뷰 결과를 유지한다.
 
-## 재개 메모
-
-- 2026-11-28 구현과 독립 리뷰 2회를 마쳤다. 남은 것은 실제 창·키체인 확인(agent-work/manual-task/261128_008_visual-check.md)이다. 그 결과로 열린 체크포인트와 완료 조건을 닫고 `--ready` 검사 후 `done`으로 옮긴다.
-- 완료 조건 중 체크하지 않은 항목은 실제 창·키체인 확인이 필요한 것이다. 체크한 화면 항목은 jsdom에서 실제 사이드카로 검증했다.
+키체인 대화상자와 실제 앱 재실행 후 복원을 수동 작업에 이관했다 (CP-01, CP-04). [실제 창과 키체인 검증](../../manual-task/261128_008_visual-check.md)

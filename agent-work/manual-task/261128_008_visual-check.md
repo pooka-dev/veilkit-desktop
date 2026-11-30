@@ -2,10 +2,10 @@
 id: "261128_008_visual-check"
 date: "2026-11-28"
 task: "텍스트 작업대와 키체인 첫 실행을 실제 앱 창에서 확인"
-status: pending
+status: in-progress
 owner: "저장소 관리자"
 related-code: [app/src/, src-tauri/src/keystore.rs]
-links: [agent-work/2611-veilkit-desktop/progress/261128_001_scaffold.md, agent-work/2611-veilkit-desktop/progress/261128_002_keyset-store.md, agent-work/2611-veilkit-desktop/progress/261128_003_text-mask.md, agent-work/2611-veilkit-desktop/progress/261128_004_text-restore.md]
+links: [agent-work/2611-veilkit-desktop/done/261128_001_scaffold.md, agent-work/2611-veilkit-desktop/done/261128_002_keyset-store.md, agent-work/2611-veilkit-desktop/done/261128_003_text-mask.md, agent-work/2611-veilkit-desktop/done/261128_004_text-restore.md]
 ---
 
 # 텍스트 작업대와 키체인 첫 실행을 실제 앱 창에서 확인
@@ -26,19 +26,26 @@ macOS 로그인 사용자. 키체인 항목 생성·조회 허용.
 6. 창 폭을 최소(880px)로 줄여 입력·출력이 위아래로 놓이는지, 다크 모드에서 색과 대비가 읽히는지 본다.
 6-1. 합성 샘플을 4,000번 이어 붙인 텍스트(탐지 약 3만 6천 건, 100만 자 이하)를 붙여넣고 글자를 입력할 때 지연을 체감·기록한다.
 7. 앱을 종료하고 다시 `npm run dev` → 3에서 복사한 가린 텍스트를 복원 화면에 붙여 원문이 나오는지 본다 (키체인 키 재사용).
+8. 입력에 합성 텍스트 `Project-Sapphire / user@example.org`를 붙여넣는다. **세션 사전**에서 `Project-Sapphire`를 적고 Esc로 닫아 이메일만 탐지되는지, 포커스가 돌아오는지 확인한다. 다시 열어 같은 단어를 적용하고 `DICTIONARY`와 `EMAIL`이 가려지고 함께 복원되는지 확인한다. 최소 창 크기와 다크 모드에서도 편집과 오류 안내를 확인한다. 앱을 종료한 뒤 다시 실행해 사전이 비어 있는지 확인한다.
 
 ## 완료 조건
 
-- [ ] 1–7의 결과가 [텍스트 작업대 사양](../../docs/specs/pages/text-workbench.md)과 일치한다.
+- [ ] 1–8의 결과가 [텍스트 작업대 사양](../../docs/specs/pages/text-workbench.md)과 일치한다.
 - [ ] 키체인 접근 앱에 `io.github.pooka-dev.veilkit-desktop` 항목(계정 `keyset-store-key`)이 생겼다.
 
 ## 체크포인트
 
-- [ ] CP-01 첫 실행 상태 표시와 키체인 항목을 확인한다
+- [x] CP-01 첫 실행 상태 표시와 키체인 항목을 확인한다
+  - 근거: 시험용 식별자를 쓴 macOS 릴리스 앱의 WKWebView에서 `veilkit 0.1.0 · 준비됨`과 저장소 열림을 확인했다. 별도 키체인 항목 생성과 시험 후 정리를 확인했다.
 - [ ] CP-02 가리기·복원·깨진 토큰 경고를 확인한다
 - [ ] CP-03 좁은 창, 다크 모드, 칩 보기 선택 복사, 많은 탐지 건수의 입력 지연을 확인한다
 - [ ] CP-04 재실행 후 이전 키셋 복원을 확인한다
+- [x] CP-05 별도 시험용 macOS 키체인 서비스로 저장소를 열고 새 사이드카에서 이전 키셋을 읽는다
+  - 근거: `cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopening_with_a_real_keychain_entry -- --ignored` 1개 통과. 무작위 접미사의 서비스와 임시 저장소로 합성 텍스트 왕복을 확인하고, 시험용 키체인 항목을 삭제했다.
+- [ ] CP-06 실제 창에서 세션 사전 편집·취소·재실행을 확인한다
 
 ## 재개 메모
 
 - 2026-11-28 등록. 실제 개인정보 대신 합성 샘플만 사용한다. 스크린샷을 남길 때는 다른 창이 찍히지 않게 창만 캡처한다(⇧⌘4 → 스페이스).
+- 2026-11-29 실제 macOS 키체인에서 키 생성과 새 Rust 사이드카 인스턴스의 재사용을 검증했다. 실제 창의 합성 샘플 조작 자동 확인은 제한 시간 안에 완료되지 않았다. 가리기·복원 화면 조작, 클립보드, 좁은 창·다크 모드, 입력 지연, 실제 앱 재실행은 CP-02–04에 남아 있다.
+- 2026-11-30 세션 사전은 jsdom 화면과 실제 사이드카의 재시작까지 자동 검사했다. 실제 WKWebView의 창 크기, 테마, Esc로 닫을 때 포커스 복귀는 CP-06에서 확인한다.

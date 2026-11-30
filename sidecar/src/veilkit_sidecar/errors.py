@@ -12,6 +12,18 @@ _CATALOG = {
     "KEYSET_AUTH_FAILED": (-32003, "The keyset store cannot be opened with this key."),
     "STORE_UNAVAILABLE": (-32004, "The keyset store cannot be opened."),
     "INPUT_TOO_LARGE": (-32005, "The text exceeds the input limit."),
+    "FILE_FORMAT_UNSUPPORTED": (-32006, "The requested file format is unsupported."),
+    "FILE_FORMAT_UNAVAILABLE": (-32007, "The file format dependencies are unavailable."),
+    "FILE_UNAVAILABLE": (-32008, "The input or output file is unavailable."),
+    "FILE_TOO_LARGE": (-32009, "The file exceeds size limits."),
+    "FILE_EXISTS": (-32010, "The output already exists."),
+    "FILE_INVALID": (-32011, "The document or its options are invalid."),
+    "FILE_ROUND_TRIP_FAILED": (-32012, "The document could not be restored exactly."),
+    "FILE_KEYSET_MISSING": (-32013, "The keyset for this document could not be found."),
+    "FILE_HASH_MISMATCH": (-32014, "The file does not match its recorded checksum."),
+    "INVALID_DICTIONARY": (-32015, "The session dictionary is invalid."),
+    "DICTIONARY_UNAVAILABLE": (-32016, "The session dictionary dependency is unavailable."),
+    "MASK_OUTPUT_TOO_LARGE": (-32017, "The masked text exceeds the restore limit."),
 }
 
 

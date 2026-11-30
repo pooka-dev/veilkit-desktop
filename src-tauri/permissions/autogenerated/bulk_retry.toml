@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bulk-retry"
+description = "Enables the bulk_retry command without any pre-configured scope."
+commands.allow = ["bulk_retry"]
+
+[[permission]]
+identifier = "deny-bulk-retry"
+description = "Denies the bulk_retry command without any pre-configured scope."
+commands.deny = ["bulk_retry"]
