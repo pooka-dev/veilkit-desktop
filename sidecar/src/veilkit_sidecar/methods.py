@@ -4,14 +4,18 @@ import base64
 import binascii
 import importlib.metadata
 import importlib.util
+import json
 import platform
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
 
 from veilkit import (
+    DictionaryMatcher,
     KeysetAuthenticationError,
     KeysetNotFoundError,
+    PiiMatch,
     SQLiteKeysetStore,
     detect_pii,
     pseudonymize,
@@ -19,11 +23,20 @@ from veilkit import (
     restore_with_spans,
 )
 
+from . import files
 from .errors import RpcError
 from .offsets import utf16_offsets
 from .tokens import TOKEN, find_malformed, shield, unshield
 
 MAX_TEXT_CHARS = 8 * 1024 * 1024
+# Match the Rust shell's MAX_REQUEST_BYTES and reserve the envelope with its longest u64 ID.
+MAX_RESTORE_JSON_TEXT_BYTES = 30 * 1024 * 1024 - len(
+    b'{"jsonrpc":"2.0","id":18446744073709551615,"method":"restore_text","params":{"text":""}}'
+)
+MAX_DICTIONARY_TERMS = 100
+MAX_DICTIONARY_TERM_CHARS = 128
+_INVALID_TERM_CHARS = re.compile(r"[\r\n\ud800-\udfff]")
+_TOKEN_FIXED_CHARS = len(f"[[veilkit:{'0' * 32}:]]")
 Params = dict[str, Any]
 
 
@@ -46,11 +59,77 @@ def _installed(module: str) -> bool:
     return importlib.util.find_spec(module) is not None
 
 
-def _shielded(text: str) -> tuple[str, list[str], str]:
+def _dictionary_input(params: Params) -> tuple[str, list[str]]:
+    params = params.copy()
+    raw = params.pop("dictionary", [])
+    text = _text(params)
+    if not isinstance(raw, list):
+        raise RpcError("INVALID_DICTIONARY")
+    terms: dict[str, None] = {}
+    for term in raw:
+        if not isinstance(term, str) or _INVALID_TERM_CHARS.search(term):
+            raise RpcError("INVALID_DICTIONARY")
+        term = term.strip()
+        if len(term) > MAX_DICTIONARY_TERM_CHARS:
+            raise RpcError("INVALID_DICTIONARY")
+        if term:
+            terms[term] = None
+            if len(terms) > MAX_DICTIONARY_TERMS:
+                raise RpcError("INVALID_DICTIONARY")
+    return text, list(terms)
+
+
+def _dictionary_matcher(terms: list[str]) -> DictionaryMatcher | None:
+    if not terms:
+        return None
     try:
-        return shield(text)
+        return DictionaryMatcher(terms)
+    except ImportError:
+        raise RpcError("DICTIONARY_UNAVAILABLE") from None
+
+
+def _dictionary_available() -> bool:
+    try:
+        DictionaryMatcher(())
+    except ImportError:
+        return False
+    return True
+
+
+def _shielded(text: str, terms: list[str]) -> tuple[str, list[str], str]:
+    try:
+        return shield(text, excluded="".join(terms))
     except ValueError:
         raise RpcError("INVALID_PARAMS") from None
+
+
+def _json_text_size(text: str) -> int:
+    return len(json.dumps(text, ensure_ascii=False).encode("utf-8")) - 2
+
+
+def _check_mask_size(text: str, matches: list[PiiMatch]) -> None:
+    # veilkit assigns ordinals to distinct originals in encounter order and reuses them for duplicates.
+    token_widths: dict[str, int] = {}
+    output_chars = len(text)
+    for match in matches:
+        original = text[match.start : match.end]
+        width = token_widths.setdefault(original, _TOKEN_FIXED_CHARS + len(str(len(token_widths) + 1)))
+        output_chars += width - len(original)
+    if output_chars > MAX_TEXT_CHARS:
+        raise RpcError("MASK_OUTPUT_TOO_LARGE")
+
+    # JSON might take up to six bytes for a code point (e.g. an escaped NUL).
+    if output_chars * 6 <= MAX_RESTORE_JSON_TEXT_BYTES:
+        return
+    output_bytes = 0
+    cursor = 0
+    for match in matches:
+        output_bytes += _json_text_size(text[cursor : match.start])
+        output_bytes += token_widths[text[match.start : match.end]]
+        cursor = match.end
+    output_bytes += _json_text_size(text[cursor:])
+    if output_bytes > MAX_RESTORE_JSON_TEXT_BYTES:
+        raise RpcError("MASK_OUTPUT_TOO_LARGE")
 
 
 def _lookup(
@@ -117,49 +196,59 @@ class Session:
 
     def capabilities(self, params: Params) -> dict[str, Any]:
         _fields(params)
-        native_formats = _installed("veilkit_native_formats")
         return {
             "veilkit": importlib.metadata.version("veilkit"),
             "python": platform.python_version(),
             "store_open": self._store is not None,
-            "limits": {"text_chars": MAX_TEXT_CHARS},
+            "limits": {"text_chars": MAX_TEXT_CHARS, "file_bytes": files.MAX_FILE_BYTES},
             "formats": {
                 "text": True,
-                "docx": _installed("docx"),
-                "hwpx": _installed("lxml"),
-                "xlsx": all(map(_installed, ("openpyxl", "defusedxml", "lxml"))),
-                "xlsx_umya": _installed("veilkit_native_xlsx"),
-                "csv": native_formats,
-                "markdown": native_formats,
+                **files.file_capabilities(),
                 "image": _installed("PIL"),
             },
             "features": {
                 "encryption": _installed("cryptography"),
-                "dictionary": _installed("ahocorasick"),
+                "dictionary": _dictionary_available(),
                 "korean_polish": _installed("kiwipiepy"),
                 "rocksdb": _installed("rocksdict"),
             },
         }
 
+    def mask_file(self, params: Params) -> dict[str, Any]:
+        file_params = params.copy()
+        identity = file_params.pop("identity", None)
+        source, target, options = _fields(file_params, "input", "output", "options")
+        return files.mask_file(self._require_store(), source, target, options, identity)
+
+    def restore_file(self, params: Params) -> dict[str, str]:
+        file_params = params.copy()
+        identity = file_params.pop("identity", None)
+        expected_sha256 = file_params.pop("expected_sha256", None)
+        source, target, options, keyset_id = _fields(file_params, "input", "output", "options", "keyset_id")
+        return files.restore_file(self._require_store(), source, target, options, keyset_id, identity, expected_sha256)
+
     def detect(self, params: Params) -> dict[str, Any]:
-        text = _text(params)
-        shielded, _, _ = _shielded(text)
+        text, terms = _dictionary_input(params)
+        dictionary = _dictionary_matcher(terms)
+        shielded, _, _ = _shielded(text, terms)
         to16 = utf16_offsets(text)
         return {
             "matches": [
                 {"start": to16(match.start), "end": to16(match.end), "kind": match.kind}
-                for match in detect_pii(shielded)
+                for match in detect_pii(shielded, dictionary=dictionary)
             ]
         }
 
     def mask_text(self, params: Params) -> dict[str, Any]:
-        text = _text(params)
+        text, terms = _dictionary_input(params)
         store = self._require_store()
-        shielded, existing, marker = _shielded(text)
-        matches = detect_pii(shielded)
+        dictionary = _dictionary_matcher(terms)
+        shielded, existing, marker = _shielded(text, terms)
+        matches = detect_pii(shielded, dictionary=dictionary)
         if not matches:
             return {"text": text, "keyset_id": None, "spans": [], "verified": None}
-        masked = pseudonymize(shielded, store)
+        _check_mask_size(text, matches)
+        masked = pseudonymize(shielded, store, dictionary=dictionary)
         try:
             output = unshield(masked.text, existing, marker)
         except ValueError:
@@ -239,4 +328,6 @@ _METHODS = {
     "detect": Session.detect,
     "mask_text": Session.mask_text,
     "restore_text": Session.restore_text,
+    "mask_file": Session.mask_file,
+    "restore_file": Session.restore_file,
 }

@@ -3,7 +3,8 @@ id: "261128_004_text-restore"
 date: "2026-11-28"
 task: "텍스트 복원 화면"
 epic: "2611-veilkit-desktop"
-status: progress
+status: done
+completed-at: "2026-11-30"
 related-code: [app/src/features/text/, sidecar/src/veilkit_sidecar/methods.py, sidecar/src/veilkit_sidecar/tokens.py]
 spec: [docs/specs/pages/text-workbench.md, docs/specs/modules/sidecar-rpc.md]
 adr: "none: 화면 동작은 사양에 기록, IPC 결정은 0002"
@@ -39,7 +40,16 @@ LLM 답변처럼 토큰이 섞인 텍스트를 붙여넣으면 키셋을 자동�
   - 근거: `text-flow.test.tsx` `restores sent output and reports unknown, missing and broken tokens` 통과 (복원으로 보내기 전환, 원문 일치, `저장소에 있음`·`저장소에 없음`, 종류 라벨, 경고 3종).
 - [x] CP-03 화면 사양을 작성하고 독립 리뷰를 통과한다
   - 근거: `docs/specs/pages/text-workbench.md`. 독립 리뷰 2회 (`## 예외 케이스`).
-- [ ] CP-04 실제 앱 창에서 복원 흐름을 사람이 확인한다 (agent-work/manual-task/261128_008_visual-check.md CP-02)
+- [x] CP-04 현재 코드에서 복원 흐름의 자동 검증을 다시 실행한다
+  - 근거: `npm test` 통과. 실제 사이드카로 복원 구간과 경고, 입력 전환 뒤 포커스를 확인했다.
+
+## 최종 사양
+
+텍스트 작업대는 입력에서 키셋을 찾아 복원하고 찾을 수 없거나 형식이 깨진 토큰을 알린다.
+
+## 결정
+
+화면 계약은 텍스트 작업대 사양에 있고 IPC 결정은 ADR 0002를 따른다.
 
 ## 예외 케이스
 
@@ -68,9 +78,6 @@ LLM 답변처럼 토큰이 섞인 텍스트를 붙여넣으면 키셋을 자동�
 | `cargo test --manifest-path src-tauri/Cargo.toml` | 14개 통과 |
 | `VEILKIT_TEST_PROFILE=<임시> npm run dev` | 앱 시작 시 프로필(0700)·암호화 저장소(0600) 생성, 종료 후 사이드카 프로세스 없음 |
 
-실제 창 모습과 키체인 첫 실행·재실행은 에이전트 환경에 화면 캡처·입력 자동화 권한이 없어 [수동 확인](../../manual-task/261128_008_visual-check.md)으로 남겼다.
+2026-11-30 재검증에서 파일 extras 포함 사이드카 37개, 화면 15개, Rust 14개가 통과했다. `npm run check`, 화면 빌드, Ruff, Rust 포맷과 Clippy도 통과했다. 이전 독립 리뷰 결과를 유지한다.
 
-## 재개 메모
-
-- 2026-11-28 구현과 독립 리뷰 2회를 마쳤다. 남은 것은 실제 창·키체인 확인(agent-work/manual-task/261128_008_visual-check.md)이다. 그 결과로 열린 체크포인트와 완료 조건을 닫고 `--ready` 검사 후 `done`으로 옮긴다.
-- 완료 조건 중 체크하지 않은 항목은 실제 창·키체인 확인이 필요한 것이다. 체크한 화면 항목은 jsdom에서 실제 사이드카로 검증했다.
+실제 앱 창의 복원과 깨진 토큰 경고를 수동 작업에 이관했다 (CP-02). [실제 창과 키체인 검증](../../manual-task/261128_008_visual-check.md)

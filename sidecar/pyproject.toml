@@ -8,7 +8,10 @@ version = "0.1.0"
 description = "JSON-RPC sidecar that runs veilkit for Veilkit Desktop"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["veilkit[encryption]"]
+dependencies = ["veilkit[dictionary,encryption]"]
+
+[project.optional-dependencies]
+files = ["veilkit[docx,hwpx,xlsx]"]
 
 [tool.uv.sources]
 veilkit = { path = "../../veilkit-oss/packages/veilkit", editable = true }

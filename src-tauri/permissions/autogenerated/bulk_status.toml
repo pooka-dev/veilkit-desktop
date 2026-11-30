@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bulk-status"
+description = "Enables the bulk_status command without any pre-configured scope."
+commands.allow = ["bulk_status"]
+
+[[permission]]
+identifier = "deny-bulk-status"
+description = "Denies the bulk_status command without any pre-configured scope."
+commands.deny = ["bulk_status"]

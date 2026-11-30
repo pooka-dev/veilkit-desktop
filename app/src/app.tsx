@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Database, Files, FileText, FolderOpen, LoaderCircle } from "lucide-react";
 import { Segmented } from "@/components/ui/segmented";
+import { BulkWorkbench } from "@/features/bulk/bulk-workbench";
+import { FileWorkbench } from "@/features/files/file-workbench";
 import { StoreView } from "@/features/store/store-view";
 import { MaskView } from "@/features/text/mask-view";
 import { RestoreView } from "@/features/text/restore-view";
@@ -8,7 +10,7 @@ import type { Kind, MaskResult } from "@/lib/rpc";
 import { useSidecar, type SidecarView } from "@/lib/useSidecar";
 import { cn } from "@/lib/utils";
 
-type Screen = "text" | "store";
+type Screen = "text" | "files" | "bulk" | "store";
 type Direction = "mask" | "restore";
 
 const DIRECTIONS = [
@@ -50,18 +52,27 @@ export function App() {
       <div className="grid min-h-0 grid-cols-[13rem_1fr]">
         <nav aria-label="입력 방식" className="flex flex-col gap-0.5 border-r border-workspace-divider bg-background p-2">
           <NavItem icon={<FileText />} label="텍스트" current={screen === "text"} onSelect={() => setScreen("text")} />
-          <NavItem icon={<Files />} label="파일" note="다음 단계" />
-          <NavItem icon={<FolderOpen />} label="벌크" note="다음 단계" />
+          <NavItem icon={<Files />} label="파일" current={screen === "files"} onSelect={() => setScreen("files")} />
+          <NavItem icon={<FolderOpen />} label="벌크" current={screen === "bulk"} onSelect={() => setScreen("bulk")} />
           <hr className="my-2 border-workspace-divider" />
           <NavItem icon={<Database />} label="저장소" current={screen === "store"} onSelect={() => setScreen("store")} />
         </nav>
         <main className="min-h-0 min-w-0">
           <div hidden={screen !== "text" || direction !== "mask"} className="h-full">
-            <MaskView ready={ready} onMasked={remember} onSendToRestore={sendToRestore} />
+            <MaskView
+              ready={ready}
+              dictionaryAvailable={ready ? sidecar.capabilities?.features.dictionary ?? false : null}
+              onDictionaryUnavailable={sidecar.retry}
+              refreshCapabilities={sidecar.refreshCapabilities}
+              onMasked={remember}
+              onSendToRestore={sendToRestore}
+            />
           </div>
           <div hidden={screen !== "text" || direction !== "restore"} className="h-full">
             <RestoreView ready={ready} input={restoreInput} onInput={setRestoreInput} kindOf={kindOf} />
           </div>
+          {screen === "files" && <FileWorkbench capabilities={ready ? sidecar.capabilities : null} />}
+          {screen === "bulk" && <BulkWorkbench ready={ready} />}
           {screen === "store" && <StoreView sidecar={sidecar} />}
         </main>
       </div>
@@ -69,26 +80,22 @@ export function App() {
   );
 }
 
-type NavItemProps = { icon: ReactNode; label: string; current?: boolean; note?: string; onSelect?: () => void };
+type NavItemProps = { icon: ReactNode; label: string; current?: boolean; onSelect: () => void };
 
-function NavItem({ icon, label, current = false, note, onSelect }: NavItemProps) {
-  const disabled = !onSelect;
+function NavItem({ icon, label, current = false, onSelect }: NavItemProps) {
   return (
     <button
       type="button"
       aria-current={current ? "page" : undefined}
-      disabled={disabled}
       onClick={onSelect}
       className={cn(
         "flex min-h-control items-center gap-2 rounded-md px-2.5 text-left [&_svg]:size-4 [&_svg]:shrink-0",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         current ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
-        disabled && "cursor-default opacity-60 hover:bg-transparent hover:text-muted-foreground",
       )}
     >
       {icon}
       <span>{label}</span>
-      {note && <span className="ml-auto text-meta">{note}</span>}
     </button>
   );
 }
