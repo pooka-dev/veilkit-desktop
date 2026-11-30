@@ -8,6 +8,7 @@ import json
 import platform
 import re
 import sqlite3
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -23,7 +24,7 @@ from veilkit import (
     restore_with_spans,
 )
 
-from . import files
+from . import files, media, payload
 from .errors import RpcError
 from .offsets import utf16_offsets
 from .tokens import TOKEN, find_malformed, shield, unshield
@@ -160,6 +161,7 @@ def _lookup(
 class Session:
     def __init__(self) -> None:
         self._store: SQLiteKeysetStore | None = None
+        self._draft: payload.Draft | None = None
 
     def dispatch(self, method: str, params: Params) -> Any:
         handler = _METHODS.get(method)
@@ -204,15 +206,54 @@ class Session:
             "formats": {
                 "text": True,
                 **files.file_capabilities(),
-                "image": _installed("PIL"),
             },
             "features": {
                 "encryption": _installed("cryptography"),
                 "dictionary": _dictionary_available(),
+                "file_payload_only": sys.platform == "win32",
                 "korean_polish": _installed("kiwipiepy"),
                 "rocksdb": _installed("rocksdict"),
             },
         }
+
+    def preview_media(self, params: Params) -> dict[str, Any]:
+        if set(params) == {"media", "page", "layout"}:
+            source, page, layout = _fields(params, "media", "page", "layout")
+            if type(layout) is not bool:
+                raise RpcError("INVALID_PARAMS")
+            preview = payload.preview_layout if layout else media.preview
+            return files._run_adapter(preview, *files.media_input(source), page)
+        source, page, identity = _fields(params, "input", "page", "identity")
+        return files.preview_media(source, page, identity)
+
+    def prepare_payload(self, params: Params) -> dict[str, Any]:
+        params = params.copy()
+        visible_only = params.pop("visible_only", False)
+        if type(visible_only) is not bool:
+            raise RpcError("INVALID_PARAMS")
+        source, terms = _fields(params, "media", "dictionary")
+        _, terms = _dictionary_input({"text": "", "dictionary": terms})
+        self._draft = None
+        draft, result = files._run_adapter(
+            payload.prepare, *files.media_input(source), _dictionary_matcher(terms), visible_only=visible_only
+        )
+        self._draft = draft
+        return result
+
+    def restore_payload(self, params: Params) -> dict[str, Any]:
+        draft_id, text = _fields(params, "id", "text")
+        if self._draft is None or self._draft.id != draft_id:
+            raise RpcError("PAYLOAD_EXPIRED")
+        if not isinstance(text, str):
+            raise RpcError("INVALID_PARAMS")
+        if len(text) > payload.TEXT_LIMIT:
+            raise RpcError("INPUT_TOO_LARGE")
+        return self._draft.restore(text)
+
+    def export_payload_image(self, params: Params) -> str:
+        source, page, digest, bounds = _fields(params, "media", "page", "digest", "bounds")
+        jpeg = files._run_adapter(payload.jpeg, *files.media_input(source), page, digest, bounds)
+        return base64.b64encode(jpeg).decode("ascii")
 
     def mask_file(self, params: Params) -> dict[str, Any]:
         file_params = params.copy()
@@ -328,6 +369,10 @@ _METHODS = {
     "detect": Session.detect,
     "mask_text": Session.mask_text,
     "restore_text": Session.restore_text,
+    "preview_media": Session.preview_media,
+    "prepare_payload": Session.prepare_payload,
+    "restore_payload": Session.restore_payload,
+    "export_payload_image": Session.export_payload_image,
     "mask_file": Session.mask_file,
     "restore_file": Session.restore_file,
 }

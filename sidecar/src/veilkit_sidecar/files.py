@@ -1,5 +1,7 @@
 """File operations for paths supplied by the trusted desktop shell."""
 
+import base64
+import binascii
 import importlib
 import os
 import re
@@ -15,6 +17,7 @@ from zipfile import BadZipFile, ZipFile
 
 from veilkit import KeysetAuthenticationError, KeysetNotFoundError, SQLiteKeysetStore
 
+from . import media
 from .errors import RpcError
 
 MAX_FILE_BYTES = 16 * 1024 * 1024
@@ -29,6 +32,8 @@ _FORMATS = {
     ".docx": "docx",
     ".hwpx": "hwpx",
     ".xlsx": "xlsx",
+    ".png": "image",
+    ".pdf": "pdf",
 }
 _REQUIRES = {
     "csv": ("veilkit_native_formats",),
@@ -37,10 +42,14 @@ _REQUIRES = {
     "hwpx": ("lxml",),
     "xlsx": ("openpyxl", "defusedxml", "lxml"),
     "xlsx_umya": ("veilkit_native_xlsx",),
+    "image": ("PIL",),
+    "pdf": ("PIL", "pypdfium2"),
 }
 _MASK_OPTIONS = {
     "csv": {"header", "columns", "mode"},
     "xlsx": {"sheet", "rows", "columns", "header_rows", "mode", "engine"},
+    "image": {"source_digest", "reviewed_pages", "regions"},
+    "pdf": {"source_digest", "reviewed_pages", "regions"},
 }
 _RESTORE_OPTIONS = {"csv": {"header"}, "xlsx": {"engine"}}
 _NATIVE_ENTRYPOINTS = {"csv": "rewrite_csv", "markdown": "rewrite_markdown", "xlsx_umya": "rewrite_workbook"}
@@ -114,7 +123,7 @@ def _adapter(name: str, options: dict[str, Any]) -> Any:
     if not available[name] or (options.get("engine") == "umya" and not available["xlsx_umya"]):
         raise RpcError("FILE_FORMAT_UNAVAILABLE")
     try:
-        return importlib.import_module(f"veilkit.{name}")
+        return importlib.import_module("veilkit.documents.pdf" if name == "pdf" else f"veilkit.{name}")
     except ImportError:
         raise RpcError("FILE_FORMAT_UNAVAILABLE") from None
 
@@ -216,10 +225,18 @@ def mask_file(
     with _output_directory(target, output_identity) as directory:
         original = _read(source, name, input_identity)
         restore_options = {field: parsed[field] for field in _RESTORE_OPTIONS.get(name, ()) if field in parsed}
-        masked = _run_adapter(adapter.pseudonymize, original, store, **parsed)
+        if name in {"image", "pdf"}:
+            parsed = _run_adapter(media.review_regions, original, name, parsed)
+            mask, restore = adapter.veil, adapter.unveil
+        else:
+            mask, restore = adapter.pseudonymize, adapter.restore
+        if name == "image":
+            # Reject an oversized result before image.veil writes the original to the keyset.
+            _check_document(_run_adapter(adapter.redact, original, **parsed), name)
+        masked = _run_adapter(mask, original, store, **parsed)
         _check_document(masked.data, name)
-        restored = _run_adapter(adapter.restore, masked.data, masked.keyset_id, store, **restore_options)
-        exact = restored == original if name in {"csv", "markdown"} else None
+        restored = _run_adapter(restore, masked.data, masked.keyset_id, store, **restore_options)
+        exact = restored == original if name in {"csv", "markdown", "image", "pdf"} else None
         if exact is False:
             raise RpcError("FILE_ROUND_TRIP_FAILED")
         _publish(directory, target.name, masked.data)
@@ -247,6 +264,40 @@ def restore_file(
         data = _read(source, name, input_identity)
         if expected_sha256 is not None and sha256(data).hexdigest() != expected_sha256:
             raise RpcError("FILE_HASH_MISMATCH")
-        restored = _run_adapter(adapter.restore, data, keyset_id, store, **parsed)
+        restore = adapter.unveil if name in {"image", "pdf"} else adapter.restore
+        restored = _run_adapter(restore, data, keyset_id, store, **parsed)
         _publish(directory, target.name, restored)
     return {"format": name, "keyset_id": keyset_id}
+
+
+def media_input(descriptor: Any) -> tuple[bytes, str]:
+    if not isinstance(descriptor, dict):
+        raise RpcError("INVALID_PARAMS")
+    if set(descriptor) == {"data", "format"}:
+        name, encoded = descriptor["format"], descriptor["data"]
+        if name not in ("image", "pdf") or not isinstance(encoded, str):
+            raise RpcError("INVALID_PARAMS")
+        if len(encoded) > ((MAX_FILE_BYTES + 2) // 3) * 4:
+            raise RpcError("FILE_TOO_LARGE")
+        try:
+            data = base64.b64decode(encoded, validate=True)
+        except (binascii.Error, ValueError):
+            raise RpcError("INVALID_PARAMS") from None
+        _check_document(data, name)
+    elif set(descriptor) == {"input", "identity"}:
+        source = _absolute_path(descriptor["input"])
+        suffix = source.suffix.lower()
+        name = "image" if suffix in {".jpg", ".jpeg"} else _FORMATS.get(suffix)
+        if name not in {"image", "pdf"}:
+            raise RpcError("FILE_FORMAT_UNSUPPORTED")
+        identity, _ = _identities({"input": descriptor["identity"], "output_parent": [0, 0]})
+        data = _read(source, name, identity)
+    else:
+        raise RpcError("INVALID_PARAMS")
+    if not file_capabilities()[name]:
+        raise RpcError("FILE_FORMAT_UNAVAILABLE")
+    return data, name
+
+
+def preview_media(input_path: Any, page: Any, identity: Any) -> dict[str, Any]:
+    return _run_adapter(media.preview, *media_input({"input": input_path, "identity": identity}), page)

@@ -1,0 +1,14 @@
+{
+  "build": {
+    "beforeDevCommand": "npm --workspace app run dev",
+    "beforeBuildCommand": "npm run stage:sidecar && npm --workspace app run build"
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "resources": { ".sidecar-bundle/": "sidecar/" },
+    "windows": {
+      "webviewInstallMode": { "type": "skip" }
+    }
+  }
+}

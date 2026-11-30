@@ -25,6 +25,9 @@
 | [텍스트 작업대](pages/text-workbench.md) | 텍스트 가리기·복원 화면 |
 | [파일 작업대](pages/file-workbench.md) | 단일 파일 가리기·복원, 네이티브 선택과 저장 |
 | [벌크 작업대와 manifest](flows/bulk-workbench.md) | 폴더와 여러 파일의 가리기·복원 |
+| [PNG·PDF 가림 영역 검토](pages/media-review.md) | Vision OCR 후보, 수동 영역, 가림과 복원 |
+| [AI용 문서 준비](pages/ai-payload.md) | PDF·이미지에서 가명화 텍스트와 검토한 JPEG 준비 |
+| [설정](pages/settings.md) | 테마, 텍스트, XLSX·CSV 기본값, 저장소·엔진 진입 |
 | [저장소 화면](pages/keyset-store.md) | 저장소·엔진 상태와 시작 실패 안내 |
 
 ## 공통 규약

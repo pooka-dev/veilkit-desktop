@@ -21,11 +21,9 @@
   --kind-warning: var(--color-status-warning);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --kind-l: 74%;
-    --kind-c: 0.13;
-  }
+:root[data-theme="dark"] {
+  --kind-l: 74%;
+  --kind-c: 0.13;
 }
 
 @layer base {
@@ -112,4 +110,8 @@
 .raw-token-view {
   font-family: var(--font-mono);
   font-size: var(--text-meta);
+}
+
+@utility setting-row {
+  @apply flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3;
 }

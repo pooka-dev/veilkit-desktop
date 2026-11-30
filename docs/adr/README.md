@@ -20,3 +20,6 @@
 | [0006](0006-native-file-selection.md) | 네이티브 파일 선택과 저장 권한 | Accepted |
 | [0007](0007-bulk-manifest.md) | Rust 벌크 큐와 버전이 있는 manifest | Superseded by 0008 |
 | [0008](0008-authenticated-bulk-manifest.md) | 키셋 저장소에 연결된 벌크 manifest 인증 | Accepted |
+| [0009](0009-local-app-preferences.md) | 작업 기본값의 로컬 저장 | Accepted |
+| [0010](0010-native-vision-ocr.md) | macOS Vision OCR와 앱의 가림 경계 | Accepted |
+| [0011](0011-local-ai-file-payload.md) | 텍스트 우선 AI 문서 준비와 Windows 시험 배포 | Accepted |

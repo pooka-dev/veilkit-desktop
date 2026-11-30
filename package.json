@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build --config src-tauri/tauri.bundle.conf.json",
+    "stage:vision": "xcrun swiftc -O -target arm64-apple-macosx13.0 native/vision-ocr.swift -o sidecar/vision-ocr",
     "stage:sidecar": "node scripts/stage-sidecar.mjs",
     "tauri": "tauri",
     "check": "npm --workspace app run check",

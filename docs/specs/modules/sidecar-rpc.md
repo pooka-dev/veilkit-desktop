@@ -102,6 +102,12 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 | 32 MiB 넘는 한 줄 | 줄 끝까지 버리고 `id: null`의 `REQUEST_TOO_LARGE`를 돌려준 뒤 다음 줄을 처리한다 | `test_oversized_line_is_drained_and_rejected` |
 | 사이드카가 입력을 읽지 않는 동안 큰 요청이 쌓임 | 타임아웃 뒤 프로세스 락이 풀리고 두 호출 모두 끝난다 | `src-tauri/src/sidecar.rs` `timeout_recovers_while_a_large_request_is_blocked_on_the_pipe` |
 
+## 미디어 검토 요청
+
+셸의 `preview_media` 명령은 네이티브에서 고른 PNG·PDF 선택 ID와 0부터 시작하는 페이지 번호를 받는다. 내부 사이드카 요청에만 승인된 경로와 파일의 장치·inode를 포함한다. 응답은 JPEG 미리보기, 페이지 수, 원본 SHA-256, OCR 상태, 종류와 0~10,000 단위 좌표를 담는다. OCR이 읽은 문자열은 응답에 포함되지 않는다.
+
+`mask_file`의 PNG·PDF 옵션은 `source_digest`, `reviewed_pages`, 페이지와 좌표를 담은 `regions`다. SHA-256과 페이지 집합, 가릴 영역을 대조하고 저장하기 전 실제 복원으로 원본 바이트 일치를 확인한다. 범용 화면 RPC로부터 이 요청들은 차단된다. [미디어 검토 화면](../pages/media-review.md)
+
 ## 알려진 한계
 
 veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할 후보로 남긴다.
@@ -125,3 +131,12 @@ veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할
 - 셸: `src-tauri/src/sidecar.rs`, `commands.rs`의 테스트 (실제 사이드카와 셸 스크립트 대역 사용)
 - 화면: `app/src/features/text/text-flow.test.tsx` (실제 사이드카 사용)
 - 재가리기 무작위 검증: 2026-11-28 `계좌 123-45-67890`을 가린 결과에 전화번호를 덧붙여 다시 가리고 복원하기를 500회 반복, 실패 0회
+
+
+## AI용 미디어 요청
+
+`prepare_payload`, `restore_payload`, `export_payload_image`는 Rust의 전용 명령을 사용한다. 일반 `rpc` 중계의 허용 목록에는 들어가지 않는다. 추출과 이미지 저장에서 화면은 네이티브 파일 선택 ID만 전달한다. 셸이 승인한 파일 경로와 식별자 또는 Windows 파일 핸들에서 읽은 바이트를 사이드카에 전달한다.
+
+- `prepare_payload`는 활성 파일, 요청 범위 사전, 표시 내용 전용 OCR 옵션을 받아 새 초안 ID, 가명화 텍스트, 페이지별 추출 상태, 모드 추천과 서로 다른 치환값 개수를 반환한다. 원문 매핑은 프로세스 메모리에만 보관한다.
+- `restore_payload`는 초안 ID와 응답 텍스트를 받아 복원된 텍스트와 정확히 치환한 토큰의 개수를 반환한다. 현재 초안 ID가 일치하지 않으면 `PAYLOAD_EXPIRED`다.
+- `export_payload_image`는 확인한 페이지 번호, 원본 SHA-256, 정규화한 사각형 배열을 받는다. 결과 JPEG는 Rust가 네이티브 저장 창의 새 파일에 기록한다. 화면에는 저장한 이름만 반환한다.

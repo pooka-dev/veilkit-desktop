@@ -43,6 +43,7 @@
   --spacing-control: 2rem;
   --spacing-control-decision: 2.25rem;
   --spacing-bar: 2.5rem;
+  --spacing-app-toolbar: 2.625rem;
 
   --text-title: 1.125rem;
   --text-title--line-height: 1.75rem;
@@ -76,35 +77,36 @@
   --color-workspace-divider: color-mix(in oklab, var(--color-border) 72%, var(--color-background));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    --color-background: oklch(8% 0.005 90);
-    --color-foreground: oklch(95% 0.005 90);
-    --color-card: oklch(23% 0.005 90);
-    --color-card-foreground: oklch(95% 0.005 90);
-    --color-popover: oklch(23% 0.005 90);
-    --color-popover-foreground: oklch(95% 0.005 90);
-    --color-primary: oklch(95% 0 0);
-    --color-primary-foreground: oklch(8% 0.005 90);
-    --color-secondary: oklch(27% 0.005 90);
-    --color-secondary-foreground: oklch(95% 0 0);
-    --color-muted: oklch(27% 0.005 90);
-    --color-muted-foreground: oklch(63% 0.005 90);
-    --color-accent: oklch(29% 0.005 90);
-    --color-accent-foreground: oklch(95% 0 0);
-    --color-destructive: oklch(70% 0.16 25);
-    --color-destructive-foreground: oklch(20% 0.04 27);
-    --color-border: oklch(36% 0.005 90);
-    --color-input: #8c8886;
-    --color-status-warning: #ffd091;
-    --color-status-danger: #ffb2b0;
-    --color-status-success: #98d6b2;
-    --color-ring: #9ab6fe;
-    --color-link: #9ab6fe;
-    --color-scrim: rgb(0 0 0 / 0.56);
-    --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.3);
-  }
+:root { color-scheme: light; }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-background: oklch(8% 0.005 90);
+  --color-foreground: oklch(95% 0.005 90);
+  --color-card: oklch(23% 0.005 90);
+  --color-card-foreground: oklch(95% 0.005 90);
+  --color-popover: oklch(23% 0.005 90);
+  --color-popover-foreground: oklch(95% 0.005 90);
+  --color-primary: oklch(95% 0 0);
+  --color-primary-foreground: oklch(8% 0.005 90);
+  --color-secondary: oklch(27% 0.005 90);
+  --color-secondary-foreground: oklch(95% 0 0);
+  --color-muted: oklch(27% 0.005 90);
+  --color-muted-foreground: oklch(63% 0.005 90);
+  --color-accent: oklch(29% 0.005 90);
+  --color-accent-foreground: oklch(95% 0 0);
+  --color-destructive: oklch(70% 0.16 25);
+  --color-destructive-foreground: oklch(20% 0.04 27);
+  --color-border: oklch(36% 0.005 90);
+  --color-input: #8c8886;
+  --color-status-warning: #ffd091;
+  --color-status-danger: #ffb2b0;
+  --color-status-success: #98d6b2;
+  --color-ring: #9ab6fe;
+  --color-link: #9ab6fe;
+  --color-scrim: rgb(0 0 0 / 0.56);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-menu: 0 8px 24px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.3);
 }
 
 @utility workspace-toolbar {

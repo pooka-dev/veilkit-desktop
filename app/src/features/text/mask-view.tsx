@@ -26,6 +26,9 @@ function sameInput(previous: Input | undefined, current: Input): boolean {
 
 type MaskViewProps = {
   ready: boolean;
+  autoDetect: boolean;
+  dictionary: readonly string[];
+  onApplyDictionary: (terms: string[]) => void;
   dictionaryAvailable: boolean | null;
   onDictionaryUnavailable: () => void;
   refreshCapabilities: () => Promise<Capabilities>;
@@ -35,6 +38,9 @@ type MaskViewProps = {
 
 export function MaskView({
   ready,
+  autoDetect,
+  dictionary,
+  onApplyDictionary,
   dictionaryAvailable,
   onDictionaryUnavailable,
   refreshCapabilities,
@@ -42,7 +48,6 @@ export function MaskView({
   onSendToRestore,
 }: MaskViewProps) {
   const [text, setText] = useState("");
-  const [dictionary, setDictionary] = useState(EMPTY_DICTIONARY);
   const [detection, setDetection] = useState<ForInput<Match[]> | null>(null);
   const [detectError, setDetectError] = useState<ForInput<AppError> | null>(null);
   const [outcome, setOutcome] = useState<ForInput<MaskResult> | null>(null);
@@ -53,7 +58,7 @@ export function MaskView({
   const dictionaryInactive = dictionaryAvailable === false && dictionary.length > 0;
   const activeDictionary = dictionaryInactive ? EMPTY_DICTIONARY : dictionary;
   const input = useMemo<Input>(() => ({ text, dictionary: activeDictionary }), [text, activeDictionary]);
-  const live = text.length <= LIVE_LIMIT;
+  const live = autoDetect && text.length <= LIVE_LIMIT;
 
   const prepareInput = useCallback(async (input: Input) => {
     if (dictionaryAvailable !== false) return input;
@@ -100,12 +105,6 @@ export function MaskView({
   const stale = outcome !== null && !sameInput(outcome.input, input);
   const currentMaskError = maskError && sameInput(maskError.input, input) ? maskError.value : null;
 
-  function applyDictionary(terms: string[]) {
-    setDictionary((current) =>
-      current.length === terms.length && current.every((term, index) => term === terms[index]) ? current : terms,
-    );
-  }
-
   async function mask() {
     if (!canMask) return;
     setBusy(true);
@@ -130,13 +129,13 @@ export function MaskView({
   }
 
   const inputStatus = !text
-    ? "붙여넣거나 입력하면 바로 탐지합니다"
+    ? (autoDetect ? "붙여넣거나 입력하면 바로 탐지합니다" : "텍스트를 입력한 뒤 탐지를 실행하세요")
     : detected
       ? `탐지 ${matches.length}건`
       : !ready
         ? "veilkit이 준비되면 탐지합니다"
         : !live
-          ? "텍스트가 길어 실시간 탐지를 멈췄습니다"
+          ? (autoDetect ? "텍스트가 길어 실시간 탐지를 멈췄습니다" : "자동 탐지가 꺼져 있습니다")
           : failed
             ? "탐지하지 못했습니다"
             : "탐지 중…";
@@ -150,7 +149,7 @@ export function MaskView({
         className={INPUT_PANE}
         actions={
           <>
-            <DictionaryEditor available={dictionaryAvailable} terms={dictionary} onApply={applyDictionary} />
+            <DictionaryEditor available={dictionaryAvailable} terms={dictionary} onApply={onApplyDictionary} />
             <Button variant="ghost" size="compact" onClick={() => setText(sample)}>
               합성 샘플
             </Button>
@@ -160,7 +159,7 @@ export function MaskView({
           <>
             {dictionaryInactive && <Notice tone="warning">적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.</Notice>}
             <KindSummary kinds={matches.map((match) => match.kind)} label="종류별 탐지 건수" />
-            {!failed && ((!live && !detected) || (dictionaryInactive && detected)) && (
+            {!failed && ((text !== "" && !live && !detected) || (dictionaryInactive && detected)) && (
               <Button variant="outline" size="compact" disabled={!ready} onClick={() => void detect(input)}>
                 {detected ? "다시 탐지" : "탐지 실행"}
               </Button>

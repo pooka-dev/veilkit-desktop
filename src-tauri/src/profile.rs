@@ -61,7 +61,13 @@ impl Profile {
                 .path()
                 .resource_dir()
                 .ok()
-                .map(|path| path.join("sidecar/python/bin/python3.12"))
+                .map(|path| {
+                    path.join(if cfg!(windows) {
+                        "sidecar/python/python.exe"
+                    } else {
+                        "sidecar/python/bin/python3.12"
+                    })
+                })
                 .filter(|path| path.is_file())
                 .map(Launcher::python)
                 .ok_or_else(AppError::not_bundled),
@@ -74,7 +80,11 @@ impl Profile {
 fn default_launcher() -> Result<Launcher, AppError> {
     if cfg!(any(debug_assertions, test)) {
         // `uv sync --project sidecar` creates this interpreter during development.
-        let program = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../sidecar/.venv/bin/python");
+        let program = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(if cfg!(windows) {
+            "../sidecar/.venv/Scripts/python.exe"
+        } else {
+            "../sidecar/.venv/bin/python"
+        });
         Ok(Launcher::python(program))
     } else {
         Err(AppError::not_bundled())

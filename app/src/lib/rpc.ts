@@ -25,8 +25,8 @@ export type Capabilities = {
   python: string;
   store_open: boolean;
   limits: { text_chars: number; file_bytes: number };
-  formats: Record<"text" | "docx" | "hwpx" | "xlsx" | "xlsx_umya" | "csv" | "markdown" | "image", boolean>;
-  features: Record<"encryption" | "dictionary" | "korean_polish" | "rocksdb", boolean>;
+  formats: Record<"text" | "docx" | "hwpx" | "xlsx" | "xlsx_umya" | "csv" | "markdown" | "image", boolean> & { pdf?: boolean };
+  features: Record<"encryption" | "dictionary" | "korean_polish" | "rocksdb", boolean> & { file_payload_only?: boolean };
 };
 export type AppStatus = {
   state: "idle" | "starting" | "ready" | "failed";

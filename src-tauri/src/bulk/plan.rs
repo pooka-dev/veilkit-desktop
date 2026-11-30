@@ -215,7 +215,7 @@ impl Plan {
     }
 
     fn push(&mut self, path: String, work: Work) -> Result<(), AppError> {
-        let format = Format::of(relative(&path)?).ok();
+        let format = Format::for_bulk(relative(&path)?).ok();
         let result = match (&work, format) {
             (Work::Skip, _) => ResultState::Skipped {
                 code: Issue::FileUnavailable,

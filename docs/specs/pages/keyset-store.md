@@ -2,8 +2,8 @@
 entity: page
 name: "keyset-store"
 code: [app/src/features/store/store-view.tsx, app/src/lib/useSidecar.ts, app/src/lib/errors.ts]
-updated: "2026-11-28"
-refs: "261128_002_keyset-store"
+updated: "2026-12-01"
+refs: "261128_002_keyset-store, 261201_001_settings-page"
 ---
 
 # 저장소 화면
@@ -12,7 +12,7 @@ refs: "261128_002_keyset-store"
 
 ## 진입과 화면
 
-왼쪽 목록의 **저장소** 또는 상단 상태 표시를 누른다. 저장소, 엔진, 형식, 기능 네 구역을 보여 준다.
+[설정](settings.md)의 **저장소·엔진** 또는 상단 연결 상태 표시를 누른다. 저장소, 엔진, 형식, 기능 네 구역을 보여 준다.
 
 ## 사용 방법
 

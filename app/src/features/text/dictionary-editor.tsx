@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { describeError } from "@/lib/errors";
@@ -27,6 +27,7 @@ type DictionaryEditorProps = {
 };
 
 export function DictionaryEditor({ available, terms, onApply }: DictionaryEditorProps) {
+  const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const editor = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState("");
@@ -69,7 +70,7 @@ export function DictionaryEditor({ available, terms, onApply }: DictionaryEditor
       </Button>
       <dialog
         ref={dialog}
-        aria-labelledby="session-dictionary-title"
+        aria-labelledby={`${id}-title`}
         onClose={() => {
           if (dialog.current?.open) return;
           setDraft("");
@@ -78,16 +79,16 @@ export function DictionaryEditor({ available, terms, onApply }: DictionaryEditor
         className="m-auto max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-auto rounded-lg border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-scrim"
       >
         <form onSubmit={apply} className="flex flex-col gap-4 p-5">
-          <h3 id="session-dictionary-title" className="text-heading font-semibold">세션 사전</h3>
+          <h3 id={`${id}-title`} className="text-heading font-semibold">세션 사전</h3>
           <div className="flex flex-col gap-2">
-            <label htmlFor="session-dictionary-terms" className="font-medium">가릴 단어 목록</label>
-            <p id="session-dictionary-help" className="text-meta text-muted-foreground">
+            <label htmlFor={`${id}-terms`} className="font-medium">가릴 단어 목록</label>
+            <p id={`${id}-help`} className="text-meta text-muted-foreground">
               한 줄에 하나씩 입력하세요. 한 줄은 최대 128자, 서로 다른 단어는 최대 100개입니다. 이 앱을 종료하면 목록을 비웁니다.
             </p>
             <textarea
               ref={editor}
-              id="session-dictionary-terms"
-              aria-describedby={invalid ? "session-dictionary-help session-dictionary-error" : "session-dictionary-help"}
+              id={`${id}-terms`}
+              aria-describedby={invalid ? `${id}-help ${id}-error` : `${id}-help`}
               aria-invalid={invalid}
               rows={6}
               value={draft}
@@ -103,7 +104,7 @@ export function DictionaryEditor({ available, terms, onApply }: DictionaryEditor
               className="w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             />
             {invalid && (
-              <div id="session-dictionary-error" role="alert">
+              <div id={`${id}-error`} role="alert">
                 <Notice tone="danger">{describeError({ code: "INVALID_DICTIONARY", message: "" })}</Notice>
               </div>
             )}

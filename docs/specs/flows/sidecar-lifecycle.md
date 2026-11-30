@@ -2,8 +2,8 @@
 entity: flow
 name: "sidecar-lifecycle"
 code: [src-tauri/src/sidecar.rs, src-tauri/src/keystore.rs, src-tauri/src/profile.rs, src-tauri/src/lib.rs, app/src/lib/useSidecar.ts, scripts/stage-sidecar.mjs]
-updated: "2026-11-30"
-refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 261130_004_session-dictionary"
+updated: "2026-12-01"
+refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 261130_004_session-dictionary, 261201_004_ai-payload-windows"
 ---
 
 # 사이드카 시작·재시작과 키셋 저장소 열기
@@ -16,15 +16,15 @@ refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 26113
 | --- | --- | --- |
 | 화면 (`useSidecar`) | 첫 `capabilities` 호출, 상태 표시, 다시 연결 | [텍스트 작업대](../pages/text-workbench.md), [저장소 화면](../pages/keyset-store.md) |
 | Rust 셸 (`Sidecar`) | 프로필 결정, 키 준비, 프로세스 실행·감시, 요청 중계 | [사이드카 계약](../modules/sidecar-rpc.md) |
-| macOS 키체인 | 32바이트 키 보관 | [ADR 0003](../../adr/0003-keyset-key-storage.md) |
+| OS 자격 증명 저장소 | 32바이트 키 보관. macOS 키체인 또는 Windows 자격 증명 관리자 | [ADR 0003](../../adr/0003-keyset-key-storage.md), [ADR 0011](../../adr/0011-local-ai-file-payload.md) |
 | Python 사이드카 | `init`으로 저장소 열기, 요청 처리 | [사이드카 계약](../modules/sidecar-rpc.md) |
 
 ## 흐름
 
 1. 앱 시작 시 프로필을 정한다. 기본은 앱 데이터 폴더(`~/Library/Application Support/io.github.pooka-dev.veilkit-desktop`)와 키체인 키다. 디버그 빌드에서 `VEILKIT_TEST_PROFILE`이 있으면 그 폴더와 임시 키를 쓴다.
-2. 첫 호출에서 상태가 `starting`이 된다. 데이터 폴더를 만들고 권한을 0700으로 맞춘다.
+2. 첫 호출에서 상태가 `starting`이 된다. 앱 데이터 폴더를 만든다. macOS에서는 권한을 0700으로 맞춘다.
 3. 키를 준비한다 (아래 규칙). 키체인 확인 창이 뜰 수 있어 별도 스레드에서 실행하고, 성공한 키는 앱 실행 동안 메모리에 둔다.
-4. 개발 빌드는 `sidecar/.venv/bin/python`을, 릴리스 빌드는 Tauri 앱 리소스의 `sidecar/python/bin/python3.12`를 실행한다. 두 경로 모두 `-I -B -X utf8 -m veilkit_sidecar`와 `PATH=/usr/bin:/bin`만 남긴 환경을 쓴다.
+4. macOS는 개발에서 `sidecar/.venv/bin/python`, 릴리스에서 앱 리소스의 `sidecar/python/bin/python3.12`를 실행한다. Windows는 개발에서 `sidecar/.venv/Scripts/python.exe`, 릴리스에서 앱 리소스의 `sidecar/python/python.exe`를 실행한다. 실행 인자는 `-I -B -X utf8 -m veilkit_sidecar`다. Windows에서는 필요한 시스템 폴더 변수만 전달하고 별도 콘솔을 숨긴다.
 5. 첫 요청 `init`으로 base64 키와 저장소 경로를 보낸다. 30초 안에 성공하면 `ready`, 실패하면 `failed`와 오류 코드를 남긴다.
 6. 이후 요청은 같은 프로세스로 보낸다. 요청 줄은 쓰기 전용 스레드가 쓰므로, 사이드카가 입력을 읽지 않아 파이프가 가득 차도 호출자와 프로세스 락은 막히지 않는다. 앱을 종료하면 프로세스를 종료한다. 앱이 비정상 종료해도 표준 입력이 닫혀 사이드카가 끝난다.
 
@@ -43,7 +43,7 @@ refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 26113
 - 응답이 120초를 넘으면 `SIDECAR_TIMEOUT`을 돌려주고, 그 프로세스가 아직 현재 프로세스라면 종료한다. 같은 프로세스를 기다리던 다른 호출은 `SIDECAR_EXITED`를 받는다. 다음 호출에서 새로 시작한다.
 - 해석할 수 없는 응답 줄이 오면 기다리던 호출은 즉시 `SIDECAR_PROTOCOL`을 받고, 다음 호출에서 프로세스를 바꾼다.
 - 릴리스 빌드에서 리소스의 실행 파일을 찾을 수 없으면 프로필 준비와 키체인 접근 전에 `SIDECAR_NOT_BUNDLED`로 실패한다.
-- 릴리스 리소스에는 암호화·텍스트 사전 의존성과 DOCX·HWPX·XLSX·CSV·Markdown 어댑터를 넣는다. 관리 인터프리터의 전역 패키지를 복사하지 않고, 번들 준비 중 사전 생성과 다섯 형식의 지원 여부를 확인한다.
+- 릴리스 리소스에는 암호화·텍스트 사전·PDF·이미지 의존성을 넣는다. macOS에는 DOCX·HWPX·XLSX·CSV·Markdown 어댑터를 추가한다. 관리 인터프리터의 전역 패키지는 복사하지 않는다.
 
 ## 예외 케이스
 
