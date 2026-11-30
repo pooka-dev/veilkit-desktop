@@ -2,13 +2,17 @@
 entity: page
 name: "file-workbench"
 code: [app/src/features/files/, src-tauri/src/files.rs, sidecar/src/veilkit_sidecar/files.py]
-updated: "2026-11-30"
-refs: ["261128_005_file-workbench"]
+updated: "2026-12-01"
+refs: ["261128_005_file-workbench", "261201_001_settings-page"]
 ---
 
 # 파일 작업대
 
 왼쪽 **파일**에서 가리기 또는 복원을 선택한다. Finder에서 파일 하나를 앱으로 끌어놓거나 **파일 선택**에서 네이티브 창을 연다. 선택한 이름과 형식을 표시하고, 필요한 구성 요소가 없으면 해당 파일의 실행 버튼을 비활성화한다.
+
+XLSX와 CSV의 **기본값 설정**은 [설정](settings.md)의 해당 영역을 연다. 변경 후 기존 파일과 옵션을 유지한 채 돌아올 수 있다. 작업대에서 직접 지정한 옵션이 기본값보다 우선한다.
+
+PDF·PNG·JPEG는 [AI용 문서 준비](ai-payload.md)에서 텍스트를 추출하거나 확인한 페이지를 JPEG로 내보낸다. macOS에서 원본을 복원할 수 있는 PDF·PNG 파일 가리기는 [가림 영역 검토](media-review.md)에서 처리한다.
 
 ## 입력과 결과
 

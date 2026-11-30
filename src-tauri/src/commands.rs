@@ -35,7 +35,18 @@ mod tests {
 
     #[test]
     fn screen_cannot_reach_init_or_unknown_methods() {
-        for method in ["init", "mask_file", "restore_file", "shutdown", "", "Capabilities"] {
+        for method in [
+            "init",
+            "preview_media",
+            "prepare_payload",
+            "restore_payload",
+            "export_payload_image",
+            "mask_file",
+            "restore_file",
+            "shutdown",
+            "",
+            "Capabilities",
+        ] {
             assert_eq!(check_request(method, &json!({})), Err(AppError::method_not_allowed()));
         }
     }

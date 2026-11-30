@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-export-payload-image"
+description = "Enables the export_payload_image command without any pre-configured scope."
+commands.allow = ["export_payload_image"]
+
+[[permission]]
+identifier = "deny-export-payload-image"
+description = "Denies the export_payload_image command without any pre-configured scope."
+commands.deny = ["export_payload_image"]

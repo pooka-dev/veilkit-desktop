@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-prepare-payload"
+description = "Enables the prepare_payload command without any pre-configured scope."
+commands.allow = ["prepare_payload"]
+
+[[permission]]
+identifier = "deny-prepare-payload"
+description = "Denies the prepare_payload command without any pre-configured scope."
+commands.deny = ["prepare_payload"]

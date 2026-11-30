@@ -1,6 +1,6 @@
 # Veilkit Desktop
 
-[veilkit](https://github.com/pooka-dev/veilkit-oss)의 가리기와 복원을 직접 시험해 보는 macOS 데스크톱 앱입니다. 텍스트를 붙여넣으면 개인정보를 바로 탐지하고, 키셋 ID와 함께 가린 결과를 보여 줍니다. LLM 답변처럼 토큰이 섞인 텍스트는 키셋을 자동으로 찾아 복원합니다. 원문과 키셋은 이 기기의 암호화된 저장소에만 남고, 앱은 네트워크를 사용하지 않습니다.
+[veilkit](https://github.com/pooka-dev/veilkit-oss)의 가리기와 복원을 직접 시험해 보는 데스크톱 앱입니다. 텍스트를 붙여넣으면 개인정보를 바로 탐지하고, 키셋 ID와 함께 가린 결과를 보여 줍니다. LLM 답변처럼 토큰이 섞인 텍스트는 키셋을 자동으로 찾아 복원합니다. 저장하는 키셋은 기기에서 암호화합니다. 앱의 파일 검토와 복원은 로컬에서 실행됩니다.
 
 초기 개발 단계(`0.x`)입니다. 텍스트, 단일 파일, 폴더 벌크 가리기·복원과 저장소 상태 화면을 제공합니다. 진행 중인 범위는 [작업 목록](agent-work/2611-veilkit-desktop/README.md)에 있습니다.
 
@@ -8,8 +8,8 @@
 
 | 항목 | 값 |
 | --- | --- |
-| OS | macOS 13 이상, Apple Silicon |
-| 셸 | Tauri 2 (시스템 WKWebView) |
+| OS | macOS 13 이상 Apple Silicon, Windows 11 x64 시험 빌드 |
+| 셸 | Tauri 2 (macOS WKWebView / Windows WebView2) |
 | 엔진 | veilkit (Python 3.12 사이드카) |
 
 ## 준비
@@ -42,6 +42,10 @@ npm run dev
 VEILKIT_TEST_PROFILE="$(mktemp -d)/profile" npm run dev
 ```
 
+왼쪽 **설정** 또는 `⌘,`에서 테마, 설정 메뉴 위치, 텍스트 자동 탐지와 세션 사전, XLSX·CSV 기본값을 관리합니다. 상단 연결 상태를 누르면 설정의 **저장소·엔진**이 열립니다. [설정 사양](docs/specs/pages/settings.md)
+
+**파일 → AI용 텍스트**에서 PDF·PNG·JPEG를 가명화하고 직접 편집한 뒤 공유할 텍스트를 복사합니다. 페이지의 배치가 중요하면 **레이아웃 유지 · JPEG**를 선택합니다. macOS의 복원 가능한 PDF·PNG 가림은 **파일 가리기**에서 실행합니다. [AI용 문서 준비](docs/specs/pages/ai-payload.md) · [가림 영역 검토](docs/specs/pages/media-review.md)
+
 ## 검증
 
 ```sh
@@ -56,7 +60,7 @@ cargo test --manifest-path src-tauri/Cargo.toml     # 사이드카 왕복과 재
 
 화면 테스트와 Rust 테스트는 `sidecar/.venv`가 필요하므로 `uv sync --project sidecar`를 먼저 실행합니다.
 
-파일 작업대를 개발 모드에서 사용하거나 단일 파일 사이드카를 검증하려면 Office extras와 CSV·Markdown 네이티브 휠도 설치합니다.
+파일 작업대를 개발 모드에서 사용하거나 단일 파일 사이드카를 검증하려면 Office·PNG·PDF 파일 extras와 CSV·Markdown 네이티브 휠도 설치합니다.
 
 ```sh
 uv sync --project sidecar --locked --extra files
@@ -73,6 +77,26 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopenin
 ## 로컬 설치본 빌드
 
 Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트·파일 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
+
+### Windows 11 x64 시험 설치본
+
+Windows PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. WebView2는 대상 PC에도 필요합니다. `veilkit-oss`와 `veilkit-desktop`을 위와 같이 같은 폴더에 두고 Desktop 폴더에서 실행합니다.
+
+1. [Tesseract Windows 설치 안내](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md)의 x64 배포본을 설치합니다. 설치 시 한국어를 선택하거나 [Tesseract 언어 데이터](https://github.com/tesseract-ocr/tessdata_fast)의 `kor.traineddata`를 설치 경로의 `tessdata`에 넣습니다. 같은 폴더에 `eng.traineddata`도 있어야 합니다.
+2. PowerShell에서 아래 명령을 실행합니다. 기본 설치 경로가 다르면 `-TesseractRoot 'C:\Tools\Tesseract-OCR'`를 붙입니다. 스크립트가 안내하는 배포 고지 파일과 DLL을 함께 배치합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다.
+
+```powershell
+rustup target add x86_64-pc-windows-msvc
+powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
+```
+
+설치본과 SHA-256은 실행 끝에 표시합니다. 출력 경로는 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe`입니다. 설치본에는 CPython과 파일 의존성, Windows OCR 워커가 포함됩니다. 기본 빌드는 Tesseract와 한영 데이터를 같이 패키징합니다. 디지털 전용 빌드도 해당 PC 기본 설치 경로의 Tesseract 모델을 사용합니다.
+
+Windows 시험판의 파일 작업대는 PDF·PNG·JPEG를 지원합니다. 텍스트 작업대와 Windows 자격 증명 관리자 기반 로컬 키셋을 포함합니다. Office와 벌크, 복원 가능한 원본 형식의 파일 가리기는 macOS에서 제공합니다. Windows 네이티브 OCR 워커는 MSIX 패키지 ID가 있는 환경에서 실행할 수 있고, 이 NSIS 설치본은 Tesseract를 사용합니다. [Windows OCR 패키지 요구사항](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr)
+
+#### 설치 후 확인
+
+합성 이메일이 있는 디지털 PDF를 열고 텍스트 레이어 표시와 일관된 토큰을 확인합니다. 한영 문자가 들어간 스캔 PDF와 PNG를 열고 OCR 결과 및 응답 복원을 확인합니다. 레이아웃 모드에서 수동 가림 영역을 추가하고 페이지를 확인한 뒤 JPEG를 저장합니다. 결과의 긴 변이 1024px 이하인지, 원문이 상자 안에 남았는지, 같은 이름으로 덮어쓰기가 거부되는지 확인합니다.
 
 ## 구조
 

@@ -23,6 +23,12 @@ _CATALOG = {
     "FILE_HASH_MISMATCH": (-32014, "The file does not match its recorded checksum."),
     "INVALID_DICTIONARY": (-32015, "The session dictionary is invalid."),
     "DICTIONARY_UNAVAILABLE": (-32016, "The session dictionary dependency is unavailable."),
+    "OCR_UNAVAILABLE": (-32018, "Local OCR is unavailable."),
+    "OCR_FAILED": (-32019, "Local OCR could not read this page."),
+    "REVIEW_REQUIRED": (-32020, "Review every page and approve a masking region."),
+    "REVIEW_SOURCE_CHANGED": (-32021, "The source changed after it was reviewed."),
+    "PAYLOAD_EXPIRED": (-32023, "The AI draft is no longer available."),
+    "MEDIA_TOO_LARGE": (-32022, "The document exceeds page or raster limits."),
     "MASK_OUTPUT_TOO_LARGE": (-32017, "The masked text exceeds the restore limit."),
 }
 

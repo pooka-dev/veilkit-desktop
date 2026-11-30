@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "io.github.pooka-dev.veilkit-desktop",
   "build": {
-    "beforeDevCommand": "npm --workspace app run dev",
+    "beforeDevCommand": "npm run stage:vision && npm --workspace app run dev",
     "beforeBuildCommand": "npm --workspace app run build",
     "devUrl": "http://localhost:1420",
     "frontendDist": "../app/dist"

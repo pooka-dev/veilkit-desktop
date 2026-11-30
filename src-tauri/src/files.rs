@@ -1,9 +1,22 @@
+#[cfg(unix)]
 use std::fs::Metadata;
+#[cfg(windows)]
+use std::fs::{File, OpenOptions};
+#[cfg(windows)]
+use std::io::{Read, Seek};
+#[cfg(unix)]
 use std::os::unix::fs::MetadataExt;
+#[cfg(windows)]
+use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
+use std::sync::Arc;
 use std::sync::Mutex;
 
-use serde::{Deserialize, Serialize};
+use base64::prelude::*;
+#[cfg(unix)]
+use serde::Deserialize;
+use serde::Serialize;
 use serde_json::{json, Value};
 use tauri::{DragDropEvent, Emitter, Manager, State, WebviewWindow, Window, WindowEvent};
 use tokio::sync::Semaphore;
@@ -11,10 +24,15 @@ use tokio::sync::Semaphore;
 use crate::error::AppError;
 use crate::sidecar::Sidecar;
 
-const EXTENSIONS: &[&str] = &["docx", "hwpx", "xlsx", "csv", "md", "markdown"];
+#[cfg(unix)]
+const EXTENSIONS: &[&str] = &[
+    "docx", "hwpx", "xlsx", "csv", "md", "markdown", "png", "jpg", "jpeg", "pdf",
+];
+#[cfg(windows)]
+const EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "pdf"];
 pub(crate) const FILE_LIMIT: u64 = 16 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Format {
     Docx,
@@ -22,9 +40,22 @@ pub(crate) enum Format {
     Xlsx,
     Csv,
     Markdown,
+    Image,
+    Pdf,
 }
 
 impl Format {
+    #[cfg(unix)]
+    pub(crate) fn for_bulk(path: &Path) -> Result<Self, AppError> {
+        match Self::of(path)? {
+            Self::Image | Self::Pdf => Err(AppError::new(
+                "FILE_FORMAT_UNSUPPORTED",
+                "Media files must be reviewed in the single-file workbench.",
+            )),
+            format => Ok(format),
+        }
+    }
+
     pub(crate) fn of(path: &Path) -> Result<Self, AppError> {
         match path
             .extension()
@@ -37,6 +68,8 @@ impl Format {
             Some("xlsx") => Ok(Self::Xlsx),
             Some("csv") => Ok(Self::Csv),
             Some("md" | "markdown") => Ok(Self::Markdown),
+            Some("png" | "jpg" | "jpeg") => Ok(Self::Image),
+            Some("pdf") => Ok(Self::Pdf),
             _ => Err(AppError::new(
                 "FILE_FORMAT_UNSUPPORTED",
                 "The requested file format is unsupported.",
@@ -54,8 +87,12 @@ pub struct Selection {
 
 #[derive(Clone)]
 struct Input {
+    #[cfg(unix)]
     path: PathBuf,
+    #[cfg(unix)]
     identity: [u64; 2],
+    #[cfg(windows)]
+    file: Arc<File>,
     selection: Selection,
 }
 
@@ -95,6 +132,7 @@ pub(crate) fn selected_path(path: &Path) -> Result<PathBuf, AppError> {
     Ok(path)
 }
 
+#[cfg(unix)]
 pub(crate) fn identity(metadata: &Metadata) -> [u64; 2] {
     [metadata.dev(), metadata.ino()]
 }
@@ -109,7 +147,30 @@ impl FileSelection {
     fn approve(&self, path: &Path) -> Result<Selection, AppError> {
         let path = selected_path(path)?;
         let format = Format::of(&path)?;
+        #[cfg(unix)]
         let metadata = path.symlink_metadata().map_err(|_| unavailable())?;
+        #[cfg(windows)]
+        let file = {
+            if !matches!(format, Format::Image | Format::Pdf) {
+                return Err(AppError::new("FILE_FORMAT_UNSUPPORTED", "Choose a PNG, JPEG, or PDF."));
+            }
+            // Open and keep the selected file handle. A later path change cannot retarget it.
+            const OPEN_REPARSE_POINT: u32 = 0x0020_0000;
+            OpenOptions::new()
+                .read(true)
+                .custom_flags(OPEN_REPARSE_POINT)
+                .open(&path)
+                .map_err(|_| unavailable())?
+        };
+        #[cfg(windows)]
+        let metadata = {
+            const REPARSE_POINT: u32 = 0x400;
+            let metadata = file.metadata().map_err(|_| unavailable())?;
+            if metadata.file_attributes() & REPARSE_POINT != 0 {
+                return Err(unavailable());
+            }
+            metadata
+        };
         if !metadata.is_file() {
             return Err(unavailable());
         }
@@ -122,8 +183,12 @@ impl FileSelection {
             format,
         };
         *self.input.lock().unwrap() = Some(Input {
+            #[cfg(unix)]
             path,
+            #[cfg(unix)]
             identity: identity(&metadata),
+            #[cfg(windows)]
+            file: Arc::new(file),
             selection: selection.clone(),
         });
         Ok(selection)
@@ -164,6 +229,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     }
 }
 
+#[cfg(unix)]
 #[derive(Clone, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Operation {
@@ -171,6 +237,7 @@ pub enum Operation {
     Restore { options: Value, keyset_id: String },
 }
 
+#[cfg(unix)]
 impl Operation {
     fn suggested_name(&self, input: &Input) -> Result<String, AppError> {
         let label = match self {
@@ -184,15 +251,31 @@ impl Operation {
             }
             _ => return Err(AppError::invalid_params()),
         };
+        if input.selection.format == Format::Image && !has_png_extension(&input.path) {
+            return Err(AppError::new(
+                "FILE_FORMAT_UNSUPPORTED",
+                "JPEG is available only for AI preparation.",
+            ));
+        }
         let stem = input.path.file_stem().unwrap().to_str().unwrap();
         let extension = input.path.extension().unwrap().to_str().unwrap();
         Ok(format!("{stem}-{label}.{extension}"))
     }
 }
 
+#[cfg(unix)]
+fn has_png_extension(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+}
+
+#[cfg(unix)]
 fn approved_request(input: &Input, output: &Path, operation: Operation) -> Result<(&'static str, Value), AppError> {
     let target = selected_path(output)?;
-    if Format::of(&target)? != input.selection.format {
+    if Format::of(&target)? != input.selection.format
+        || (input.selection.format == Format::Image && !has_png_extension(&target))
+    {
         return Err(AppError::new(
             "FILE_FORMAT_UNSUPPORTED",
             "The input and output file formats must match.",
@@ -238,6 +321,198 @@ pub async fn pick_file(window: WebviewWindow, access: State<'_, FileSelection>) 
     file.map(|file| access.approve(file.path())).transpose()
 }
 
+#[tauri::command]
+pub async fn preview_media(
+    access: State<'_, FileSelection>,
+    sidecar: State<'_, Sidecar>,
+    input_id: String,
+    page: u16,
+    layout: Option<bool>,
+) -> Result<Value, AppError> {
+    let _permit = access.begin_dialog()?;
+    let input = access.get(&input_id)?;
+    sidecar
+        .call(
+            "preview_media",
+            json!({
+                "media": input.media_source()?, "page": page, "layout": layout.unwrap_or(false),
+            }),
+        )
+        .await
+}
+
+impl Input {
+    fn media_source(&self) -> Result<Value, AppError> {
+        if !matches!(self.selection.format, Format::Image | Format::Pdf) {
+            return Err(AppError::invalid_params());
+        }
+        #[cfg(unix)]
+        return Ok(json!({ "input": self.path, "identity": self.identity }));
+        #[cfg(windows)]
+        {
+            // The single-file semaphore serializes reads of this handle and its cursor.
+            let mut file = &*self.file;
+            file.rewind().map_err(|_| unavailable())?;
+            let mut data = Vec::new();
+            file.take(FILE_LIMIT + 1)
+                .read_to_end(&mut data)
+                .map_err(|_| unavailable())?;
+            if data.len() as u64 > FILE_LIMIT {
+                return Err(AppError::new("FILE_TOO_LARGE", "The file exceeds size limits."));
+            }
+            Ok(json!({ "format": self.selection.format, "data": BASE64_STANDARD.encode(data) }))
+        }
+    }
+}
+
+#[tauri::command]
+pub async fn prepare_payload(
+    access: State<'_, FileSelection>,
+    sidecar: State<'_, Sidecar>,
+    input_id: String,
+    dictionary: Vec<String>,
+    visible_only: bool,
+) -> Result<Value, AppError> {
+    let _permit = access.begin_dialog()?;
+    let input = access.get(&input_id)?;
+    sidecar
+        .call(
+            "prepare_payload",
+            json!({ "media": input.media_source()?, "dictionary": dictionary, "visible_only": visible_only }),
+        )
+        .await
+}
+
+#[tauri::command]
+pub async fn restore_payload(sidecar: State<'_, Sidecar>, id: String, text: String) -> Result<Value, AppError> {
+    sidecar.call("restore_payload", json!({ "id": id, "text": text })).await
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImageApproval {
+    page: u16,
+    digest: String,
+    bounds: Vec<[u16; 4]>,
+}
+
+#[tauri::command]
+pub async fn export_payload_image(
+    window: WebviewWindow,
+    access: State<'_, FileSelection>,
+    sidecar: State<'_, Sidecar>,
+    input_id: String,
+    approval: ImageApproval,
+) -> Result<Option<String>, AppError> {
+    let _permit = access.begin_dialog()?;
+    let input = access.get(&input_id)?;
+    let source = input.media_source()?;
+    let result = sidecar
+        .call(
+            "export_payload_image",
+            json!({
+                "media": source, "page": approval.page, "digest": approval.digest, "bounds": approval.bounds,
+            }),
+        )
+        .await?;
+    let jpeg = BASE64_STANDARD
+        .decode(result.as_str().ok_or_else(AppError::invalid_params)?)
+        .map_err(|_| AppError::invalid_params())?;
+    if jpeg.len() > 4 * 1024 * 1024 || !jpeg.starts_with(&[0xff, 0xd8]) {
+        return Err(AppError::invalid_params());
+    }
+    let suggested = format!("veilkit-page-{}.jpg", u32::from(approval.page) + 1);
+    let file = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("공유용 JPEG 저장")
+        .add_filter("JPEG", &["jpg", "jpeg"])
+        .set_file_name(suggested)
+        .save_file()
+        .await;
+    let Some(file) = file else { return Ok(None) };
+    let target = selected_path(file.path())?;
+    if !target
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg"))
+    {
+        return Err(AppError::invalid_params());
+    }
+    publish_jpeg(&target, &jpeg)?;
+    Ok(Some(target.file_name().unwrap().to_string_lossy().into_owned()))
+}
+
+fn output_exists() -> AppError {
+    AppError::new("FILE_EXISTS", "The output already exists.")
+}
+
+#[cfg(unix)]
+fn publish_jpeg(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
+    use rustix::fs::{self, AtFlags, Mode, OFlags};
+    use rustix::io::Errno;
+    use std::io::Write;
+
+    let folder = fs::open(
+        path.parent().unwrap(),
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|_| unavailable())?;
+    let temporary = format!(".veilkit-{}", random_id()?);
+    let fd = fs::openat(
+        &folder,
+        temporary.as_str(),
+        OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::CLOEXEC,
+        Mode::RUSR | Mode::WUSR,
+    )
+    .map_err(|_| unavailable())?;
+    let mut file = std::fs::File::from(fd);
+    let result = file
+        .write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|_| unavailable());
+    let result = result.and_then(|()| {
+        let name = path.file_name().unwrap();
+        fs::linkat(&folder, temporary.as_str(), &folder, name, AtFlags::empty()).map_err(|error| {
+            if error == Errno::EXIST {
+                output_exists()
+            } else {
+                unavailable()
+            }
+        })
+    });
+    let _ = fs::unlinkat(&folder, temporary.as_str(), AtFlags::empty());
+    result
+}
+
+#[cfg(windows)]
+fn publish_jpeg(path: &Path, bytes: &[u8]) -> Result<(), AppError> {
+    use std::io::Write;
+    let parent = path.parent().unwrap();
+    // Keep the approved directory open without FILE_SHARE_DELETE during publication.
+    let folder = OpenOptions::new()
+        .read(true)
+        .share_mode(0x1 | 0x2)
+        .custom_flags(0x0200_0000 | 0x0020_0000) // BACKUP_SEMANTICS | OPEN_REPARSE_POINT
+        .open(parent)
+        .map_err(|_| unavailable())?;
+    let metadata = folder.metadata().map_err(|_| unavailable())?;
+    if !metadata.is_dir() || metadata.file_attributes() & 0x400 != 0 {
+        return Err(unavailable());
+    }
+    let mut draft = tempfile::NamedTempFile::new_in(parent).map_err(|_| unavailable())?;
+    draft.write_all(bytes).map_err(|_| unavailable())?;
+    draft.persist_noclobber(path).map_err(|error| {
+        if error.error.kind() == std::io::ErrorKind::AlreadyExists {
+            output_exists()
+        } else {
+            unavailable()
+        }
+    })?;
+    Ok(())
+}
+
+#[cfg(unix)]
 #[derive(Serialize)]
 pub struct Processed {
     name: String,
@@ -245,6 +520,7 @@ pub struct Processed {
     result: Value,
 }
 
+#[cfg(unix)]
 #[tauri::command]
 pub async fn process_file(
     window: WebviewWindow,
@@ -276,7 +552,7 @@ pub async fn process_file(
     Ok(Some(Processed { name, result }))
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::profile::{KeySource, Profile};

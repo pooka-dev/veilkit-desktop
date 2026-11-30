@@ -176,7 +176,7 @@ impl Manifest {
         }
         for entry in &manifest.entries {
             let relative = relative(&entry.path)?;
-            if entry.format != Format::of(relative).ok() {
+            if entry.format != Format::for_bulk(relative).ok() {
                 return Err(manifest_error());
             }
             match &entry.result {

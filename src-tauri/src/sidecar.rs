@@ -8,9 +8,11 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
 use base64::Engine;
+#[cfg(unix)]
 use hmac::{Hmac, KeyInit, Mac};
 use serde::Serialize;
 use serde_json::Value;
+#[cfg(unix)]
 use sha2::Sha256;
 use tokio::sync::{oneshot, Mutex};
 use zeroize::Zeroizing;
@@ -75,14 +77,25 @@ struct Process {
 impl Process {
     fn spawn(profile: &Profile, generation: u64) -> Result<Self, AppError> {
         let launcher = profile.launcher.clone()?;
-        let mut child = Command::new(&launcher.program)
+        let mut command = Command::new(&launcher.program);
+        command.env_clear();
+        #[cfg(unix)]
+        command.env("PATH", "/usr/bin:/bin").stderr(Stdio::inherit());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            command.creation_flags(0x0800_0000).stderr(Stdio::null()); // CREATE_NO_WINDOW for the stdio process.
+            for name in ["SystemRoot", "ProgramFiles", "ProgramW6432", "TEMP", "TMP"] {
+                if let Some(value) = std::env::var_os(name) {
+                    command.env(name, value);
+                }
+            }
+        }
+        let mut child = command
             .args(&launcher.args)
             .current_dir(&profile.data_dir)
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit())
             .spawn()
             .map_err(|_| AppError::start_failed())?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
@@ -230,6 +243,7 @@ impl Sidecar {
         }
     }
 
+    #[cfg(unix)]
     pub(crate) async fn manifest_key(&self) -> Result<Zeroizing<[u8; 32]>, AppError> {
         let key = self.load_key().await?;
         let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("HMAC accepts any key length");
@@ -340,7 +354,7 @@ fn prepare_data_dir(profile: &Profile) -> Result<(), AppError> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::profile::Launcher;

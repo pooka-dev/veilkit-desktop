@@ -18,3 +18,7 @@ sidecar/.venv/
 __pycache__/
 *.pyc
 *.egg-info/
+
+sidecar/vision-ocr
+
+/native/windows-ocr/target/

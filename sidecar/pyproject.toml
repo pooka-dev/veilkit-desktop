@@ -11,7 +11,8 @@ license = "MIT"
 dependencies = ["veilkit[dictionary,encryption]"]
 
 [project.optional-dependencies]
-files = ["veilkit[docx,hwpx,xlsx]"]
+media = ["veilkit[image,pdf]"]
+files = ["veilkit[docx,hwpx,image,pdf,xlsx]"]
 
 [tool.uv.sources]
 veilkit = { path = "../../veilkit-oss/packages/veilkit", editable = true }
