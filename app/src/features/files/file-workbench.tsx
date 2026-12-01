@@ -58,7 +58,7 @@ function range(value: string, label: string, limit: number): [number, number] | 
   return [start, end];
 }
 
-function fileOptions(format: FileFormat, settings: Settings, direction: FileOperation["kind"]): FileOptions {
+function fileOptions(format: FileFormat, settings: Settings, direction: FileOperation["kind"], koreanFinance: boolean): FileOptions {
   const { header, engine, mode, sheet, rows, columns, headerRows } = settings;
   if (format === "csv") {
     if (direction === "restore") return { header };
@@ -73,6 +73,7 @@ function fileOptions(format: FileFormat, settings: Settings, direction: FileOper
     return {
       engine, mode, sheet: sheet.trim() ? sheet : undefined, header_rows: count,
       rows: range(rows, "행", MAX_XLSX_ROWS), columns: range(columns, "열", 16_384),
+      ...(koreanFinance && mode === "pii" && { korean_finance: true }),
     };
   }
   return {};
@@ -170,7 +171,7 @@ export function FileWorkbench({ capabilities, preferences = DEFAULT_PREFERENCES,
     if (!input || !supported || busy || reviewMedia) return;
     let options: FileOptions;
     try {
-      options = fileOptions(input.format, settings, direction);
+      options = fileOptions(input.format, settings, direction, preferences.koreanFinance);
     } catch (failure) {
       setError((failure as Error).message);
       return;
@@ -256,6 +257,11 @@ export function FileWorkbench({ capabilities, preferences = DEFAULT_PREFERENCES,
                 {onOpenSettings && <Button variant="ghost" size="compact" onClick={() => onOpenSettings(configurable)}>기본값 설정</Button>}
                 <FileSettings format={configurable} direction={direction} settings={settings}
                   onChange={(patch) => updateSettings(configurable, patch)} umya={umya} />
+                {configurable === "xlsx" && direction === "mask" && settings.mode === "pii" && preferences.koreanFinance && (
+                  <p className="text-meta text-muted-foreground">
+                    한국 금융정보 확장 탐지 켜짐. 숫자 셀까지 가리려면 openpyxl에서 범위를 지정하고 값이 있는 모든 셀을 선택하세요.
+                  </p>
+                )}
               </div>
             )}
           </fieldset>
@@ -280,7 +286,8 @@ export function FileWorkbench({ capabilities, preferences = DEFAULT_PREFERENCES,
               ))}
             </div>
             <div hidden={mode !== "text"}>
-              <PayloadReview inputId={input.id} pdf={format === "pdf"} dictionary={dictionary} busy={working} onBusy={setPayloadBusy}
+              <PayloadReview inputId={input.id} pdf={format === "pdf"}
+                dictionary={dictionary} koreanFinance={preferences.koreanFinance} busy={working} onBusy={setPayloadBusy}
                 onLayout={() => setOutput({ inputId: input.id, mode: "layout" })} />
             </div>
             {mode === "layout" && <p className="text-meta text-muted-foreground">

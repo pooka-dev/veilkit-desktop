@@ -15,7 +15,7 @@ from secrets import token_hex
 from typing import Any
 from zipfile import BadZipFile, ZipFile
 
-from veilkit import KeysetAuthenticationError, KeysetNotFoundError, SQLiteKeysetStore
+from veilkit import DetectionPolicy, KeysetAuthenticationError, KeysetNotFoundError, SQLiteKeysetStore
 
 from . import media
 from .errors import RpcError
@@ -47,7 +47,7 @@ _REQUIRES = {
 }
 _MASK_OPTIONS = {
     "csv": {"header", "columns", "mode"},
-    "xlsx": {"sheet", "rows", "columns", "header_rows", "mode", "engine"},
+    "xlsx": {"sheet", "rows", "columns", "header_rows", "mode", "engine", "korean_finance"},
     "image": {"source_digest", "reviewed_pages", "regions"},
     "pdf": {"source_digest", "reviewed_pages", "regions"},
 }
@@ -109,6 +109,11 @@ def _options(name: str, options: Any, *, restoring: bool = False) -> dict[str, A
     if not isinstance(options, dict) or set(options) - allowed.get(name, set()):
         raise RpcError("INVALID_PARAMS")
     result = options.copy()
+    korean_finance = result.pop("korean_finance", False)
+    if type(korean_finance) is not bool:
+        raise RpcError("INVALID_PARAMS")
+    if korean_finance and result.get("mode", "pii") == "pii":
+        result["policy"] = DetectionPolicy(korean_finance=True)
     for field in {"rows", "columns"} & result.keys():
         value = result[field]
         if not isinstance(value, list) or len(value) != 2 or any(type(item) is not int for item in value):

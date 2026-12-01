@@ -18,7 +18,6 @@ from .errors import RpcError
 
 TEXT_LIMIT = 250_000
 _TOKEN = re.compile(r"\[[^\[\]\s]{1,20}_[0-9]{1,6}_[a-f0-9]{12}\]")
-_POLICY = DetectionPolicy(sensitive_fields=True)
 _LABELS = {
     "EMAIL": "이메일",
     "PHONE": "연락처",
@@ -203,13 +202,13 @@ def _with_ocr(native: str, pixels, deadline: float) -> tuple[str, str, bool]:
     return "\n".join([native, *extra]), "mixed", len(native) < 60 and sparse
 
 
-def _pseudonymize(text: str, draft: Draft, dictionary) -> str:
+def _pseudonymize(text: str, draft: Draft, dictionary, policy: DetectionPolicy) -> str:
     occupied = set(_TOKEN.findall(text))
     seen: dict[str, str] = {}
     counters: dict[str, int] = {}
     output: list[str] = []
     cursor = 0
-    for match in detect_pii(text, dictionary=dictionary, policy=_POLICY):
+    for match in detect_pii(text, dictionary=dictionary, policy=policy):
         original = text[match.start : match.end]
         token = seen.get(original)
         if token is None:
@@ -229,7 +228,9 @@ def _pseudonymize(text: str, draft: Draft, dictionary) -> str:
     return "".join(output)
 
 
-def prepare(data: bytes, name: str, dictionary, *, visible_only: bool = False) -> tuple[Draft, dict]:
+def prepare(
+    data: bytes, name: str, dictionary, *, visible_only: bool = False, korean_finance: bool = False
+) -> tuple[Draft, dict]:
     sections: list[str] = []
     sources: list[str] = []
     layout = False
@@ -242,7 +243,8 @@ def prepare(data: bytes, name: str, dictionary, *, visible_only: bool = False) -
         if length > TEXT_LIMIT:
             raise RpcError("INPUT_TOO_LARGE")
     draft = Draft()
-    masked = _pseudonymize("\n\n".join(sections), draft, dictionary).strip()
+    policy = DetectionPolicy(sensitive_fields=True, korean_finance=korean_finance)
+    masked = _pseudonymize("\n\n".join(sections), draft, dictionary, policy).strip()
     if len(masked) > TEXT_LIMIT:
         raise RpcError("MASK_OUTPUT_TOO_LARGE")
     return draft, {

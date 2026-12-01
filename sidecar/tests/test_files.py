@@ -122,6 +122,47 @@ class FileTest(StoreCase, unittest.TestCase):
         sheet = load_workbook(restored).active
         self.assertEqual((sheet["A1"].value, sheet["A2"].value, sheet["B2"].value), ("contact", EMAIL, 42))
 
+    def test_xlsx_finance_policy_is_opt_in_and_restores_scoped_cells(self) -> None:
+        self.require_format("xlsx")
+        from openpyxl import Workbook, load_workbook
+
+        account = "이체 119-77-123456 국민인가요?"
+        card = "NH 프라임한국 1000-0000-0000-0000\u00a0９입니다."
+        source = Path(self.directory.name) / "input.xlsx"
+        workbook = Workbook()
+        workbook.active.append(["메모", "금액", "계산"])
+        workbook.active.append([account, 42000, "=B2*2"])
+        workbook.active.append([card, 12000, "=B3*2"])
+        workbook.active.append(["국민 110-123-123456", 13000, "=B4*2"])
+        workbook.create_sheet("repeat")["A1"] = card
+        workbook.save(source)
+        scoped = {"columns": [1, 1], "rows": [2, 3]}
+        default = source.with_stem("default")
+        params = {"input": str(source), "output": str(default)}
+        self.assertEqual(
+            error_name(call(self.session, "mask_file", {**params, "options": {**scoped, "korean_finance": 1}})),
+            "INVALID_PARAMS",
+        )
+        self.assertFalse(default.exists())
+        result(self.session, "mask_file", {**params, "options": scoped})
+        self.assertEqual(load_workbook(default).active["A3"].value, card)
+
+        _, masked, restored = self.round_trip(source, {**scoped, "korean_finance": True})
+        masked_workbook = load_workbook(masked)
+        sheet = masked_workbook.active
+        self.assertRegex(sheet["A2"].value, r"^이체 \[\[veilkit:[a-f0-9]{32}:\d+\]\]인가요\?$")
+        self.assertRegex(sheet["A3"].value, r"^\[\[veilkit:[a-f0-9]{32}:\d+\]\]입니다\.$")
+        self.assertEqual(masked_workbook["repeat"]["A1"].value, sheet["A3"].value)
+        self.assertEqual(
+            [sheet["A4"].value, sheet["B2"].value, sheet["C2"].value], ["국민 110-123-123456", 42000, "=B2*2"]
+        )
+        recovered = load_workbook(restored)
+        self.assertEqual(recovered.sheetnames, workbook.sheetnames)
+        for original, restored_sheet in zip(workbook.worksheets, recovered.worksheets, strict=True):
+            self.assertEqual(list(restored_sheet.values), list(original.values))
+        self.assertEqual(recovered.active["B2"].data_type, "n")
+        self.assertEqual(recovered.active["C2"].data_type, "f")
+
     def test_rejects_existing_output_and_input_symlink(self) -> None:
         self.require_format("csv")
         source = Path(self.directory.name) / "input.csv"

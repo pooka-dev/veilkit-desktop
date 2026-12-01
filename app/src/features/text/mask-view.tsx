@@ -17,16 +17,21 @@ import { INPUT_PANE, Workbench } from "./workbench";
 const LIVE_LIMIT = 1_000_000;
 const EMPTY_DICTIONARY: readonly string[] = [];
 
-type Input = { text: string; dictionary: readonly string[] };
+type Input = { text: string; dictionary: readonly string[]; korean_finance?: boolean };
 type ForInput<T> = { input: Input; value: T };
 
 function sameInput(previous: Input | undefined, current: Input): boolean {
-  return previous?.text === current.text && previous.dictionary === current.dictionary;
+  return previous?.text === current.text && sameDetectionSettings(previous, current);
+}
+
+function sameDetectionSettings(previous: Input | undefined, current: Input): boolean {
+  return previous?.dictionary === current.dictionary && previous.korean_finance === current.korean_finance;
 }
 
 type MaskViewProps = {
   ready: boolean;
   autoDetect: boolean;
+  koreanFinance: boolean;
   dictionary: readonly string[];
   onApplyDictionary: (terms: string[]) => void;
   dictionaryAvailable: boolean | null;
@@ -39,6 +44,7 @@ type MaskViewProps = {
 export function MaskView({
   ready,
   autoDetect,
+  koreanFinance,
   dictionary,
   onApplyDictionary,
   dictionaryAvailable,
@@ -57,7 +63,9 @@ export function MaskView({
   const latestDetection = useRef(0);
   const dictionaryInactive = dictionaryAvailable === false && dictionary.length > 0;
   const activeDictionary = dictionaryInactive ? EMPTY_DICTIONARY : dictionary;
-  const input = useMemo<Input>(() => ({ text, dictionary: activeDictionary }), [text, activeDictionary]);
+  const input = useMemo<Input>(() => ({
+    text, dictionary: activeDictionary, ...(koreanFinance && { korean_finance: true }),
+  }), [text, activeDictionary, koreanFinance]);
   const live = autoDetect && text.length <= LIVE_LIMIT;
 
   const prepareInput = useCallback(async (input: Input) => {
@@ -98,10 +106,12 @@ export function MaskView({
   const failed = detectError && sameInput(detectError.input, input) ? detectError.value : null;
   const waiting = text !== "" && ready && live && !detected && !failed;
   // While a live request is on its way, keep the previous highlights instead of flashing them off.
-  const matches = (detected || waiting) && detection?.input.dictionary === activeDictionary ? detection.value : [];
+  const matches = detection && (detected || waiting) && sameDetectionSettings(detection.input, input) ? detection.value : [];
   const highlights = useMemo<Highlight[]>(() => matches.map((match) => ({ ...match, tone: match.kind })), [matches]);
   const canMask = ready && !busy && text !== "" && (!detected || matches.length > 0);
-  const dictionaryChanged = outcome !== null && outcome.input.dictionary !== activeDictionary;
+  const settingsChanged = outcome !== null && !sameDetectionSettings(outcome.input, input);
+  const settingsMessage = outcome?.input.korean_finance !== input.korean_finance
+    ? "탐지 설정이 바뀌었습니다 · 다시 가리기" : "사전이 바뀌었습니다 · 다시 가리기";
   const stale = outcome !== null && !sameInput(outcome.input, input);
   const currentMaskError = maskError && sameInput(maskError.input, input) ? maskError.value : null;
 
@@ -192,8 +202,8 @@ export function MaskView({
         />
       </Pane>
       <MaskOutput
-        result={dictionaryChanged ? null : outcome?.value ?? null}
-        staleMessage={dictionaryChanged ? "사전이 바뀌었습니다 · 다시 가리기" : stale ? "입력이 바뀌었습니다 · 다시 가리기" : null}
+        result={settingsChanged ? null : outcome?.value ?? null}
+        staleMessage={settingsChanged ? settingsMessage : stale ? "입력이 바뀌었습니다 · 다시 가리기" : null}
         error={currentMaskError}
         view={view}
         onViewChange={setView}

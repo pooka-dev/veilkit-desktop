@@ -33,6 +33,17 @@ class DetectTest(StoreCase, unittest.TestCase):
 
 
 class MaskTest(StoreCase, unittest.TestCase):
+    def test_finance_detection_and_masking_use_the_same_policy(self) -> None:
+        original = "NH 프라임한국 1000-0000-0000-0000\u00a0９입니다."
+        self.assertEqual(result(self.session, "detect", {"text": original})["matches"], [])
+        params = {"text": original, "korean_finance": True}
+        matches = result(self.session, "detect", params)["matches"]
+        self.assertEqual(matches, [{"start": 0, "end": len(original) - len("입니다."), "kind": "CARD"}])
+        masked = result(self.session, "mask_text", params)
+        self.assertEqual([span["kind"] for span in masked["spans"]], ["CARD"])
+        self.assertTrue(masked["verified"])
+        self.assertTrue(masked["text"].endswith("입니다."))
+
     def test_spans_carry_kind_and_ordinal_in_output_order(self) -> None:
         text = "🙂 user@example.org / 010-0000-0000 / user@example.org"
         masked = result(self.session, "mask_text", {"text": text})

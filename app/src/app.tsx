@@ -110,6 +110,7 @@ export function App() {
             <MaskView
               ready={ready}
               autoDetect={preferences.autoDetect}
+              koreanFinance={preferences.koreanFinance}
               dictionary={dictionary}
               onApplyDictionary={applyDictionary}
               dictionaryAvailable={dictionaryAvailable}
@@ -125,7 +126,7 @@ export function App() {
           {screen === "files" && <FileWorkbench dictionary={dictionary} capabilities={capabilities} preferences={preferences} onOpenSettings={openSettings} />}
           {screen === "bulk" && (capabilities?.features.file_payload_only === true
             ? <p className="p-6 text-muted-foreground">이 Windows 시험 빌드에서는 개별 PDF와 이미지를 사용할 수 있습니다.</p>
-            : <BulkWorkbench ready={ready} />)}
+            : <BulkWorkbench ready={ready} koreanFinance={preferences.koreanFinance} />)}
         </main>
       </div>
       {settings && (

@@ -31,7 +31,7 @@ function isActive(phase?: Phase): boolean {
   return phase === "running" || phase === "pausing" || phase === "paused" || phase === "cancelling";
 }
 
-export function BulkWorkbench({ ready }: { ready: boolean }) {
+export function BulkWorkbench({ ready, koreanFinance = false }: { ready: boolean; koreanFinance?: boolean }) {
   const [direction, setDirection] = useState<"mask" | "restore">("mask");
   const [source, setSource] = useState<Selection | null>(null);
   const [job, setJob] = useState<Snapshot | null>(null);
@@ -95,7 +95,9 @@ export function BulkWorkbench({ ready }: { ready: boolean }) {
   function start() {
     if (!source) return;
     void action(async () => {
-      const started = await invokeFileCommand<Snapshot | null>("bulk_start", { inputId: source.id, restore });
+      const started = await invokeFileCommand<Snapshot | null>("bulk_start", {
+        inputId: source.id, restore, ...(!restore && koreanFinance && { koreanFinance }),
+      });
       if (started) setJob(started);
     });
   }

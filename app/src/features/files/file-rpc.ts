@@ -31,6 +31,7 @@ export type FileOptions = Partial<MediaApproval> & {
   header_rows?: number;
   mode?: "pii" | "all" | "all_cells";
   engine?: "openpyxl" | "umya";
+  korean_finance?: boolean;
 };
 export type FileOperation =
   | { kind: "mask"; options: FileOptions }
@@ -72,8 +73,8 @@ export type PreparedPayload = {
 };
 export type ImageApproval = { page: number; digest: string; bounds: Bounds[] };
 
-export function preparePayload(inputId: string, dictionary: readonly string[], visibleOnly: boolean): Promise<PreparedPayload> {
-  return invokeFileCommand("prepare_payload", { inputId, dictionary, visibleOnly });
+export function preparePayload(inputId: string, dictionary: readonly string[], visibleOnly: boolean, koreanFinance: boolean): Promise<PreparedPayload> {
+  return invokeFileCommand("prepare_payload", { inputId, dictionary, visibleOnly, ...(koreanFinance && { koreanFinance }) });
 }
 
 export function restorePayload(id: string, text: string): Promise<{ text: string; restored: number }> {
