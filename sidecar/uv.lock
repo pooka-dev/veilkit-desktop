@@ -458,8 +458,11 @@ wheels = [
 
 [[package]]
 name = "veilkit"
-version = "0.1.0"
-source = { editable = "../../veilkit-oss/packages/veilkit" }
+version = "0.2.0"
+source = { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl" }
+wheels = [
+    { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl", hash = "sha256:85ffc1528fcf8891d572502cf20f00cbf8b012c48bb0b7eb666da642bf02f27e" },
+]
 
 [package.optional-dependencies]
 dictionary = [
@@ -500,19 +503,17 @@ requires-dist = [
     { name = "pypdfium2", marker = "extra == 'pdf'", specifier = ">=5.15.2,<6" },
     { name = "python-docx", marker = "extra == 'docx'", specifier = ">=1.2,<2" },
     { name = "rocksdict", marker = "extra == 'rocksdb'", specifier = ">=0.3.29,<0.4" },
+    { name = "veilkit", extras = ["docx", "encryption", "hwpx", "image", "pdf", "pptx", "xlsx"], marker = "extra == 'all'" },
     { name = "veilkit", extras = ["encryption"], marker = "extra == 'rocksdb'" },
-    { name = "veilkit", extras = ["encryption", "xlsx", "docx", "pptx", "hwpx", "image", "pdf"], marker = "extra == 'all'" },
 ]
 provides-extras = ["dictionary", "encryption", "rocksdb", "xlsx", "docx", "pptx", "phone", "hwpx", "image", "pdf", "all"]
 
-[package.metadata.requires-dev]
-dev = [
-    { name = "certifi" },
-    { name = "kiwipiepy", specifier = "==0.25.1" },
-    { name = "nltk", specifier = "==3.10.4" },
-    { name = "pypdf", specifier = ">=6.21.4,<7" },
-    { name = "python-pptx", specifier = "==1.0.2" },
-    { name = "reportlab", specifier = ">=4.5.1,<5" },
+[[package]]
+name = "veilkit-native-formats"
+version = "0.2.0"
+source = { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit_native_formats-0.2.0-cp311-abi3-macosx_11_0_arm64.whl" }
+wheels = [
+    { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit_native_formats-0.2.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:32abc42e52314b4619bf086e0fdb366a8d4d59b0ddd3f6fab964f9e100a25b79" },
 ]
 
 [[package]]
@@ -526,6 +527,7 @@ dependencies = [
 [package.optional-dependencies]
 files = [
     { name = "veilkit", extra = ["docx", "hwpx", "image", "pdf", "xlsx"] },
+    { name = "veilkit-native-formats", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
 ]
 media = [
     { name = "veilkit", extra = ["image", "pdf"] },
@@ -533,8 +535,9 @@ media = [
 
 [package.metadata]
 requires-dist = [
-    { name = "veilkit", extras = ["dictionary", "encryption"], editable = "../../veilkit-oss/packages/veilkit" },
-    { name = "veilkit", extras = ["docx", "hwpx", "image", "pdf", "xlsx"], marker = "extra == 'files'", editable = "../../veilkit-oss/packages/veilkit" },
-    { name = "veilkit", extras = ["image", "pdf"], marker = "extra == 'media'", editable = "../../veilkit-oss/packages/veilkit" },
+    { name = "veilkit", extras = ["dictionary", "encryption"], url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl" },
+    { name = "veilkit", extras = ["docx", "hwpx", "image", "pdf", "xlsx"], marker = "extra == 'files'", url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl" },
+    { name = "veilkit", extras = ["image", "pdf"], marker = "extra == 'media'", url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl" },
+    { name = "veilkit-native-formats", marker = "platform_machine == 'arm64' and sys_platform == 'darwin' and extra == 'files'", url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit_native_formats-0.2.0-cp311-abi3-macosx_11_0_arm64.whl" },
 ]
 provides-extras = ["media", "files"]

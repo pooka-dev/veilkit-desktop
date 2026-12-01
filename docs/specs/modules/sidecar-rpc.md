@@ -122,7 +122,7 @@ veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할
 
 ## 의존
 
-- veilkit `[dictionary,encryption]` (`pyahocorasick`, `cryptography`), 로컬 `../veilkit-oss/packages/veilkit` 편집 가능 설치
+- veilkit `[dictionary,encryption]` (`pyahocorasick`, `cryptography`)는 `sidecar/uv.lock`에 고정한 GitHub 릴리스 휠을 쓴다. Apple Silicon macOS의 `files` 옵션은 같은 릴리스의 CSV·Markdown용 네이티브 휠을 설치한다. [ADR 0012](../../adr/0012-veilkit-release-wheel.md)
 - Python 3.12, `-I -X utf8` 실행
 
 ## 근거

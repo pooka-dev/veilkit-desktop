@@ -8,14 +8,18 @@ version = "0.1.0"
 description = "JSON-RPC sidecar that runs veilkit for Veilkit Desktop"
 requires-python = ">=3.12"
 license = "MIT"
-dependencies = ["veilkit[dictionary,encryption]"]
+dependencies = ["veilkit[dictionary,encryption]==0.2.0"]
 
 [project.optional-dependencies]
 media = ["veilkit[image,pdf]"]
-files = ["veilkit[docx,hwpx,image,pdf,xlsx]"]
+files = [
+    "veilkit[docx,hwpx,image,pdf,xlsx]",
+    "veilkit-native-formats==0.2.0; sys_platform == 'darwin' and platform_machine == 'arm64'",
+]
 
 [tool.uv.sources]
-veilkit = { path = "../../veilkit-oss/packages/veilkit", editable = true }
+veilkit = { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit-0.2.0-py3-none-any.whl" }
+veilkit-native-formats = { url = "https://github.com/pooka-dev/veilkit-oss/releases/download/v0.2.0/veilkit_native_formats-0.2.0-cp311-abi3-macosx_11_0_arm64.whl" }
 
 [tool.setuptools.packages.find]
 where = ["src"]

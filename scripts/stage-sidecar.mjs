@@ -5,7 +5,6 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 const version = "3.12.12";
 const root = resolve(import.meta.dirname, "..");
 const sidecar = join(root, "sidecar");
-const veilkit = resolve(root, "../veilkit-oss/packages/veilkit");
 const tauri = join(root, "src-tauri");
 const windows = process.platform === "win32";
 const destination = join(tauri, ".sidecar-bundle");
@@ -84,22 +83,19 @@ try {
     "--require-hashes", "--only-binary", ":all:", "-r", requirements]);
 
   const wheelDir = join(staging, "wheels");
-  for (const project of [veilkit, sidecar]) {
-    const sourceCopy = join(staging, basename(project));
-    cpSync(project, sourceCopy, {
-      recursive: true,
-      filter: (path) => {
-        const name = basename(path);
-        return ![".venv", "build", "dist", "__pycache__"].includes(name) && !name.endsWith(".egg-info");
-      },
-    });
-    run("uv", ["build", "--no-sources", "--wheel", "--out-dir", wheelDir, sourceCopy]);
-  }
+  const sourceCopy = join(staging, "sidecar");
+  cpSync(sidecar, sourceCopy, {
+    recursive: true,
+    filter: (path) => {
+      const name = basename(path);
+      return ![".venv", "build", "dist", "__pycache__"].includes(name) && !name.endsWith(".egg-info");
+    },
+  });
+  run("uv", ["build", "--no-sources", "--wheel", "--out-dir", wheelDir, sourceCopy]);
   const wheels = readdirSync(wheelDir).filter((name) => name.endsWith(".whl"));
-  if (wheels.length !== 2) throw new Error("Expected one wheel each for veilkit and the sidecar");
+  if (wheels.length !== 1) throw new Error("Expected one sidecar wheel");
   run("uv", ["pip", "install", "--python", interpreter, "--target", target, "--no-deps",
-    ...wheels.map((name) => join(wheelDir, name))]);
-  if (!windows) run("sh", [join(root, "scripts/build-file-formats.sh"), "--target", interpreter, target]);
+    join(wheelDir, wheels[0])]);
 
   run(interpreter, ["-I", "-B", "-c", [
     "import cryptography, veilkit",

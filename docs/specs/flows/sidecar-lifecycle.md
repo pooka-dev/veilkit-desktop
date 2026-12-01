@@ -44,6 +44,7 @@ refs: "261128_001_scaffold, 261128_002_keyset-store, 261128_007_packaging, 26113
 - 해석할 수 없는 응답 줄이 오면 기다리던 호출은 즉시 `SIDECAR_PROTOCOL`을 받고, 다음 호출에서 프로세스를 바꾼다.
 - 릴리스 빌드에서 리소스의 실행 파일을 찾을 수 없으면 프로필 준비와 키체인 접근 전에 `SIDECAR_NOT_BUNDLED`로 실패한다.
 - 릴리스 리소스에는 암호화·텍스트 사전·PDF·이미지 의존성을 넣는다. macOS에는 DOCX·HWPX·XLSX·CSV·Markdown 어댑터를 추가한다. 관리 인터프리터의 전역 패키지는 복사하지 않는다.
+- 개발과 패키징은 `sidecar/uv.lock`에 고정한 같은 VeilKit 릴리스 휠을 설치한다. 패키징은 휠 해시를 확인하고 앱 리소스 안에 설치한다. [ADR 0012](../../adr/0012-veilkit-release-wheel.md)
 
 ## 예외 케이스
 

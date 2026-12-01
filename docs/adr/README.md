@@ -23,3 +23,4 @@
 | [0009](0009-local-app-preferences.md) | 작업 기본값의 로컬 저장 | Accepted |
 | [0010](0010-native-vision-ocr.md) | macOS Vision OCR와 앱의 가림 경계 | Accepted |
 | [0011](0011-local-ai-file-payload.md) | 텍스트 우선 AI 문서 준비와 Windows 시험 배포 | Accepted |
+| [0012](0012-veilkit-release-wheel.md) | Desktop의 VeilKit 엔진을 릴리스 휠로 고정 | Accepted |

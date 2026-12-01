@@ -14,18 +14,12 @@
 
 ## 준비
 
-Xcode Command Line Tools, Node.js 24, Rust, [uv](https://docs.astral.sh/uv/)가 필요합니다. veilkit 소스는 이 저장소와 같은 폴더에 `veilkit-oss`로 체크아웃합니다.
-
-```text
-<작업 폴더>/
-├─ veilkit-oss/        # https://github.com/pooka-dev/veilkit-oss
-└─ veilkit-desktop/    # 이 저장소
-```
+Xcode Command Line Tools, Node.js 24, Rust, uv가 필요합니다. 개발과 설치본은 `sidecar/uv.lock`에 고정된 VeilKit 릴리스 휠을 사용합니다. 현재 엔진은 VeilKit 0.2.0입니다. [uv](https://docs.astral.sh/uv/) · [VeilKit 0.2.0](https://github.com/pooka-dev/veilkit-oss/releases/tag/v0.2.0)
 
 ```sh
 brew install rust uv          # 필요한 경우
 npm install
-uv sync --project sidecar     # sidecar/.venv에 Python 3.12와 veilkit 설치
+uv sync --project sidecar --locked  # sidecar/.venv에 Python 3.12와 veilkit 설치
 ```
 
 ## 실행
@@ -64,7 +58,6 @@ cargo test --manifest-path src-tauri/Cargo.toml     # 사이드카 왕복과 재
 
 ```sh
 uv sync --project sidecar --locked --extra files
-sh scripts/build-file-formats.sh
 uv run --project sidecar --locked --extra files python -m unittest discover -s sidecar/tests
 ```
 
@@ -76,11 +69,11 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopenin
 
 ## 로컬 설치본 빌드
 
-Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트·파일 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
+Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트·파일 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 빌드는 `sidecar/uv.lock`으로 다운로드한 릴리스 휠의 해시를 검증합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
 
 ### Windows 11 x64 시험 설치본
 
-Windows PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. WebView2는 대상 PC에도 필요합니다. `veilkit-oss`와 `veilkit-desktop`을 위와 같이 같은 폴더에 두고 Desktop 폴더에서 실행합니다.
+Windows PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. WebView2는 대상 PC에도 필요합니다. 아래 명령은 `veilkit-desktop`에서 실행합니다.
 
 1. [Tesseract Windows 설치 안내](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md)의 x64 배포본을 설치합니다. 설치 시 한국어를 선택하거나 [Tesseract 언어 데이터](https://github.com/tesseract-ocr/tessdata_fast)의 `kor.traineddata`를 설치 경로의 `tessdata`에 넣습니다. 같은 폴더에 `eng.traineddata`도 있어야 합니다.
 2. PowerShell에서 아래 명령을 실행합니다. 기본 설치 경로가 다르면 `-TesseractRoot 'C:\Tools\Tesseract-OCR'`를 붙입니다. 스크립트가 안내하는 배포 고지 파일과 DLL을 함께 배치합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다.

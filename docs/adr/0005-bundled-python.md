@@ -4,6 +4,8 @@
 - **Date** 2026-11-29
 - **Refs** `261128_007_packaging`
 
+VeilKit 휠을 가져오는 방식은 [ADR 0012](0012-veilkit-release-wheel.md)에 따라 바뀌었다. 격리 CPython을 동봉하는 결정에는 계속 이 기록을 적용한다.
+
 ## 배경
 
 개발 모드는 형제 `veilkit-oss` 체크아웃과 `sidecar/.venv`를 쓴다. macOS 설치본은 설치 위치가 바뀌거나 개발 도구가 없어도 같은 표준 입출력 계약으로 사이드카를 시작해야 한다.
