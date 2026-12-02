@@ -29,17 +29,18 @@ it("starts a native folder job and routes controls to its current ID", async () 
     return current as never;
   });
 
-  render(<BulkWorkbench ready />);
+  const { rerender } = render(<BulkWorkbench ready koreanFinance />);
   fireEvent.click(screen.getByRole("button", { name: "폴더 선택" }));
   await screen.findByText("synthetic-folder");
   fireEvent.click(screen.getByRole("button", { name: "결과 폴더 선택 후 가리기" }));
   fireEvent.click(await screen.findByRole("button", { name: "일시정지" }));
   await screen.findByRole("button", { name: "계속 처리" });
   fireEvent.click(screen.getByRole("button", { name: "취소" }));
+  rerender(<BulkWorkbench ready koreanFinance={false} />);
   fireEvent.click(await screen.findByRole("button", { name: "남은 파일 다시 처리" }));
   await screen.findByRole("button", { name: "일시정지" });
 
-  expect(invokeFileCommand).toHaveBeenCalledWith("bulk_start", { inputId: "source-id", restore: false });
+  expect(invokeFileCommand).toHaveBeenCalledWith("bulk_start", { inputId: "source-id", restore: false, koreanFinance: true });
   expect(invokeFileCommand).toHaveBeenCalledWith("bulk_control", { jobId: "job-id", action: "pause" });
   expect(invokeFileCommand).toHaveBeenCalledWith("bulk_control", { jobId: "job-id", action: "cancel" });
   expect(invokeFileCommand).toHaveBeenCalledWith("bulk_retry", { jobId: "job-id" });

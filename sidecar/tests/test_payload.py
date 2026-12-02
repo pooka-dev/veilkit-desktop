@@ -68,6 +68,21 @@ def _pdf(*, cover=None):
 
 
 class PayloadTests(unittest.TestCase):
+    def test_ai_payload_applies_opt_in_finance_and_restores_full_span(self):
+        original = "NH 프라임한국 1000-0000-0000-0000\u00a0９입니다."
+        session = Session()
+        params = {"media": _input(_pdf(), "pdf"), "dictionary": []}
+        with patch("veilkit_sidecar.payload._pages", side_effect=lambda *_: [(original, "native", False)]):
+            default = session.dispatch("prepare_payload", params)
+            self.assertIn(original, default["text"])
+            self.assertEqual(default["substitutions"], 0)
+            masked = session.dispatch("prepare_payload", {**params, "korean_finance": True})
+            self.assertRegex(masked["text"], r"\[카드_1_[a-f0-9]{12}\]입니다\.$")
+            with self.assertRaisesRegex(RpcError, "INVALID_PARAMS"):
+                session.dispatch("prepare_payload", {**params, "korean_finance": "true"})
+        restored = session.dispatch("restore_payload", {"id": masked["id"], "text": masked["text"]})
+        self.assertTrue(restored["text"].endswith(original))
+
     def test_mixed_document_prefers_text_and_reuses_exact_tokens_across_pages(self):
         source = _input(_pdf(), "pdf")
         word = ocr.Word("sample@example.org", (10, 20, 85, 40), 0)

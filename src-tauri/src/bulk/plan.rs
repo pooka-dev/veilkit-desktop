@@ -111,10 +111,17 @@ enum Work {
 pub(super) struct Plan {
     pub entries: Vec<Entry>,
     work: Vec<Work>,
+    korean_finance: bool,
 }
 
 impl Plan {
-    pub fn new(source: Source, output: &Directory, restore: bool, manifest_key: &[u8; 32]) -> Result<Self, AppError> {
+    pub fn new(
+        source: Source,
+        output: &Directory,
+        restore: bool,
+        manifest_key: &[u8; 32],
+        korean_finance: bool,
+    ) -> Result<Self, AppError> {
         source.validate_output(output)?;
         if restore {
             let Source::Folder(folder) = source else {
@@ -127,6 +134,7 @@ impl Plan {
             let mut plan = Self {
                 entries: Vec::new(),
                 work: Vec::new(),
+                korean_finance: false,
             };
             for entry in manifest.entries {
                 let ResultState::Masked {
@@ -154,6 +162,7 @@ impl Plan {
         let mut plan = Self {
             entries: Vec::new(),
             work: Vec::new(),
+            korean_finance,
         };
         match source {
             Source::Folder(folder) => {
@@ -251,6 +260,9 @@ impl Plan {
             ),
             Work::Skip => return Err(AppError::invalid_params()),
         };
+        if self.korean_finance && entry.format == Some(Format::Xlsx) {
+            params["options"]["korean_finance"] = json!(true);
+        }
         let parent = target.parent_for(relative, true)?;
         params["input"] = json!(input.path);
         params["output"] = json!(parent.path.join(relative.file_name().ok_or_else(unavailable)?));
@@ -301,4 +313,37 @@ pub(super) fn verify_completed(output: &Directory, entries: &[Entry]) -> Result<
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn mask_plan_attaches_finance_only_to_xlsx_requests() {
+        let root = tempfile::tempdir().unwrap();
+        let xlsx = root.path().join("input.xlsx");
+        let csv = root.path().join("input.csv");
+        let target_path = root.path().join("output");
+        fs::write(&xlsx, []).unwrap();
+        fs::write(&csv, []).unwrap();
+        fs::create_dir(&target_path).unwrap();
+        let target = Directory::open(&target_path).unwrap();
+        let source = Source::select(&[xlsx, csv]).unwrap();
+
+        for finance in [false, true] {
+            let plan = Plan::new(source.clone(), &target, false, &[0; 32], finance).unwrap();
+            for (index, entry) in plan.entries.iter().enumerate() {
+                let (method, params) = plan.request(entry, index, &target).unwrap();
+                assert_eq!(method, "mask_file");
+                let options = if finance && entry.format == Some(Format::Xlsx) {
+                    json!({ "korean_finance": true })
+                } else {
+                    json!({})
+                };
+                assert_eq!(params["options"], options);
+            }
+        }
+    }
 }

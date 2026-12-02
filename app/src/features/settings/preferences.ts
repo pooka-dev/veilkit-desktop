@@ -9,6 +9,7 @@ export type Preferences = {
   theme: Theme;
   settingsSidebar: "left" | "right";
   autoDetect: boolean;
+  koreanFinance: boolean;
   xlsx: { engine: XlsxEngine; mode: FileMode; headerRows: number };
   csv: { header: boolean; mode: Exclude<FileMode, "all_cells"> };
 };
@@ -17,6 +18,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   theme: "system",
   settingsSidebar: "left",
   autoDetect: true,
+  koreanFinance: false,
   xlsx: { engine: "openpyxl", mode: "pii", headerRows: 1 },
   csv: { header: true, mode: "pii" },
 };
@@ -42,6 +44,7 @@ function readPreferences(): Preferences {
       theme: saved.theme === "light" || saved.theme === "dark" ? saved.theme : "system",
       settingsSidebar: saved.settingsSidebar === "right" ? "right" : DEFAULT_PREFERENCES.settingsSidebar,
       autoDetect: saved.autoDetect !== false,
+      koreanFinance: saved.koreanFinance === true,
       xlsx: {
         engine,
         mode: xlsx.mode === "all" || (xlsx.mode === "all_cells" && engine === "openpyxl") ? xlsx.mode : "pii",

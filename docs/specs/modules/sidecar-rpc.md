@@ -20,8 +20,8 @@ Python 사이드카는 veilkit 공개 API로 탐지·가리기·복원을 실행
 | --- | --- | --- | --- |
 | `init` (셸 전용) | `key`: 32바이트 base64, `store`: 절대 경로. 세션당 한 번 | `{store, created, encryption: "AES-256-GCM"}`. 파일이 없거나 비어 있으면 새 암호화 저장소를 만든다. | `INVALID_PARAMS`, `ALREADY_INITIALIZED`, `KEYSET_AUTH_FAILED`, `STORE_UNAVAILABLE` |
 | `capabilities` | 없음. `init` 전에도 호출 가능 | veilkit·Python 버전, `store_open`, `limits.text_chars`, `limits.file_bytes`, 형식별·기능별 설치 여부 | `INVALID_PARAMS` |
-| `detect` | `text`, 선택 `dictionary` | `matches: [{start, end, kind}]` 오름차순, 겹치지 않음. 입력에 이미 있는 토큰 안은 탐지하지 않는다. 키셋을 쓰지 않는다. | `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE` |
-| `mask_text` | `text`, 선택 `dictionary`, `init` 완료 | `{text, keyset_id, verified, spans: [{start, end, ordinal, kind}]}`. 입력에 이미 있는 토큰은 그대로 두고 그 밖의 탐지값만 새 키셋으로 가린다. `verified`는 이번 키셋만 복원했을 때 입력과 같은지다. 탐지 0건이면 `keyset_id: null`, `verified: null`이고 키셋을 쓰지 않는다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE`, `MASK_OUTPUT_TOO_LARGE`, `INTERNAL` |
+| `detect` | `text`, 선택 `dictionary`·`korean_finance` | `matches: [{start, end, kind}]` 오름차순, 겹치지 않음. 입력에 이미 있는 토큰 안은 탐지하지 않는다. 키셋을 쓰지 않는다. | `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE` |
+| `mask_text` | `text`, 선택 `dictionary`·`korean_finance`, `init` 완료 | `{text, keyset_id, verified, spans: [{start, end, ordinal, kind}]}`. 입력에 이미 있는 토큰은 그대로 두고 그 밖의 탐지값만 새 키셋으로 가린다. `verified`는 이번 키셋만 복원했을 때 입력과 같은지다. 탐지 0건이면 `keyset_id: null`, `verified: null`이고 키셋을 쓰지 않는다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INVALID_DICTIONARY`, `DICTIONARY_UNAVAILABLE`, `MASK_OUTPUT_TOO_LARGE`, `INTERNAL` |
 | `restore_text` | `text`, `init` 완료 | `{text, keysets, restored, unresolved, malformed}` (아래). 모든 키셋을 한 번에 복원하며 키셋을 읽기만 한다. | `NOT_INITIALIZED`, `INVALID_PARAMS`, `INPUT_TOO_LARGE`, `INTERNAL` |
 
 선택 필드 `dictionary`는 요청에만 적용하는 문자열 배열이다. 항목 앞뒤 공백을 제거하고 빈 항목과 중복을 제외한다. CR·LF·짝이 맞지 않는 서로게이트, 128 유니코드 코드 포인트 초과, 서로 다른 항목 100개 초과 또는 잘못된 배열 형태는 `INVALID_DICTIONARY`로 거부한다. 대소문자를 구분해 문자열 일부에서도 리터럴을 찾는다. 탐지 유형은 `DICTIONARY`이며 다른 규칙과 겹칠 때는 veilkit의 유형 우선순위와 범위 병합을 따른다. `capabilities.features.dictionary`가 `false`인 환경에서 비어 있지 않은 사전은 `DICTIONARY_UNAVAILABLE`로 실패한다. 생략하거나 빈 목록을 보내면 일반 규칙만 적용한다. 사이드카에는 사전 목록을 저장하지 않으며, 가린 값의 복원에는 사전이 필요 없다.
@@ -59,7 +59,7 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 두 메서드는 선택 필드 `identity: {input: [device, inode], output_parent: [device, inode]}`를 받는다. macOS 셸은 항상 이 필드를 보낸다. 사이드카는 연 파일과 폴더를 비교해 불일치하면 `FILE_UNAVAILABLE`로 종료한다.
 
 - 같은 형식의 절대 경로를 받는다. 지원 확장자는 `.docx`, `.hwpx`, `.xlsx`, `.csv`, `.md`, `.markdown`이다. 입력은 일반 파일이어야 하며 심볼릭 링크는 열지 않는다. 16 MiB 파일 한도와 Office ZIP 한도 (2,048개 항목 또는 압축 해제 크기 합계 64 MiB)를 입력에 적용한다. 가린 결과도 바로 복원할 수 있도록 같은 한도를 검사한다.
-- CSV 가리기는 `header`, `columns`, `mode`를, XLSX 가리기는 `sheet`, `rows`, `columns`, `header_rows`, `mode`, `engine`을 받는다. 구간은 1부터 시작하는 포함 범위를 `[시작, 끝]`으로 보낸다. 복원에는 CSV `header` 또는 XLSX `engine` 값을 가리기 때와 맞춰 전달한다. 기본 동작에는 `{}`를 보낸다.
+- CSV 가리기는 `header`, `columns`, `mode`를, XLSX 가리기는 `sheet`, `rows`, `columns`, `header_rows`, `mode`, `engine`, `korean_finance`를 받는다. XLSX의 확장 금융 탐지는 `pii` 모드에서만 적용한다. 구간은 1부터 시작하는 포함 범위를 `[시작, 끝]`으로 보낸다. 복원에는 CSV `header` 또는 XLSX `engine` 값을 가리기 때와 맞춰 전달한다. 기본 동작에는 `{}`를 보낸다.
 - 결과는 출력 폴더의 임시 파일에 쓴 뒤 하드 링크로 공개한다. 기존 파일이나 링크가 있으면 `FILE_EXISTS`로 실패한다. 하드 링크를 지원하지 않는 폴더에는 `FILE_UNAVAILABLE`을 반환한다.
 - 필수 라이브러리가 없으면 `FILE_FORMAT_UNAVAILABLE`, 지원 확장자나 형식이 맞지 않으면 `FILE_FORMAT_UNSUPPORTED`를 반환한다. 한도 초과는 `FILE_TOO_LARGE`, 파싱 거부는 `FILE_INVALID`, 바이트 왕복 불일치는 `FILE_ROUND_TRIP_FAILED`, 키셋 ID가 저장소에 없으면 `FILE_KEYSET_MISSING`이다.
 - CSV 어댑터는 줄바꿈을 CRLF로 통일하고 불필요한 따옴표를 제거할 수 있다. 원본 바이트가 바뀌는 경우 가린 파일은 공개하지 않는다.
@@ -69,7 +69,7 @@ Python 사이드카는 `init` 이후 아래 요청을 처리한다. Rust 셸의 
 
 1. 셸은 요청 번호를 붙인 한 줄을 쓰기 전용 스레드의 대기열에 넣는다. 읽기 스레드가 응답 번호로 기다리는 호출에 결과를 돌려준다.
 2. 사이드카는 요청을 받은 순서대로 하나씩 처리한다.
-3. `detect`·`mask_text`는 먼저 입력의 올바른 토큰을 코드 포인트 수가 같은 사용자 영역 문자로 바꾼다. 원문과 사전에 없는 기본 평면 문자를 우선 사용하고 보조 평면까지 찾는다. 기존 토큰 안팎이 이어져 탐지되는 것을 막고 키워드 거리와 위치를 유지한다.
+3. `detect`·`mask_text`는 선택 불리언 `korean_finance`가 참일 때 한국 금융정보 확장 탐지를 적용한다. 먼저 입력의 올바른 토큰을 코드 포인트 수가 같은 사용자 영역 문자로 바꾼다. 원문과 사전에 없는 기본 평면 문자를 우선 사용하고 보조 평면까지 찾는다. 기존 토큰 안팎이 이어져 탐지되는 것을 막고 키워드 거리와 위치를 유지한다.
 4. `mask_text`는 바꾼 텍스트에서 `detect_pii`로 위치와 종류를 얻는다. 탐지 범위와 토큰의 서수로 계산한 출력이 복원 요청 한도 안에 있으면 `pseudonymize`를 호출하고 표식을 원래 토큰으로 되돌린다. 요청에 사전 단어가 있으면 같은 `DictionaryMatcher`를 두 함수에 쓴다. 출력 토큰과 탐지 종류를 순서대로 짝지은 뒤 `restore(출력, 새 keyset_id)`로 입력과 비교해 `verified`를 정한다.
 5. `restore_text`는 키셋마다 필요한 서수의 토큰만 이어 붙인 짧은 텍스트로 `restore_with_spans`를 호출해 원문을 얻는다. 그 뒤 입력을 한 번 훑으며 토큰을 바꾼다. 복원한 값 안의 토큰 모양 문자열은 다시 복원하지 않는다. 이는 veilkit `restore`의 한 번 처리 의미와 같다.
 
@@ -137,6 +137,6 @@ veilkit 공개 API의 공백 때문에 생긴 한계다. veilkit에 피드백할
 
 `prepare_payload`, `restore_payload`, `export_payload_image`는 Rust의 전용 명령을 사용한다. 일반 `rpc` 중계의 허용 목록에는 들어가지 않는다. 추출과 이미지 저장에서 화면은 네이티브 파일 선택 ID만 전달한다. 셸이 승인한 파일 경로와 식별자 또는 Windows 파일 핸들에서 읽은 바이트를 사이드카에 전달한다.
 
-- `prepare_payload`는 활성 파일, 요청 범위 사전, 표시 내용 전용 OCR 옵션을 받아 새 초안 ID, 가명화 텍스트, 페이지별 추출 상태, 모드 추천과 서로 다른 치환값 개수를 반환한다. 원문 매핑은 프로세스 메모리에만 보관한다.
+- `prepare_payload`는 활성 파일, 요청 범위 사전, 표시 내용 전용 OCR 옵션과 선택 불리언 `korean_finance`를 받아 새 초안 ID, 가명화 텍스트, 페이지별 추출 상태, 모드 추천과 서로 다른 치환값 개수를 반환한다. 원문 매핑은 프로세스 메모리에만 보관한다.
 - `restore_payload`는 초안 ID와 응답 텍스트를 받아 복원된 텍스트와 정확히 치환한 토큰의 개수를 반환한다. 현재 초안 ID가 일치하지 않으면 `PAYLOAD_EXPIRED`다.
 - `export_payload_image`는 확인한 페이지 번호, 원본 SHA-256, 정규화한 사각형 배열을 받는다. 결과 JPEG는 Rust가 네이티브 저장 창의 새 파일에 기록한다. 화면에는 저장한 이름만 반환한다.

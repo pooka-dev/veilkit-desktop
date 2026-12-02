@@ -153,19 +153,26 @@ describe("file workbench", () => {
       ocr_status: "unavailable", regions: [],
     });
     vi.mocked(exportPayloadImage).mockResolvedValue("veilkit-page-1.jpg");
-    render(<FileWorkbench dictionary={["합성 이름"]} capabilities={{
+    const windowsCapabilities = {
       ...capabilities, formats: { ...capabilities.formats, pdf: true },
       features: { ...capabilities.features, file_payload_only: true },
-    }} />);
+    };
+    const fileWorkbench = (koreanFinance: boolean) => <FileWorkbench dictionary={["합성 이름"]}
+      preferences={{ ...DEFAULT_PREFERENCES, koreanFinance }} capabilities={windowsCapabilities} />;
+    const { rerender } = render(fileWorkbench(false));
     fireEvent.click(screen.getByRole("button", { name: "파일 선택" }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "표시된 내용만 OCR" }));
     fireEvent.click(await screen.findByRole("button", { name: "텍스트 추출" }));
     const editor = await screen.findByRole("textbox", { name: "공유할 텍스트" });
-    expect(preparePayload).toHaveBeenCalledWith("pdf-id", ["합성 이름"], false);
+    expect(preparePayload).toHaveBeenCalledWith("pdf-id", ["합성 이름"], true, false);
     expect(screen.getByText(/일부 페이지에서/)).toBeTruthy();
     const copy = screen.getByRole("button", { name: "검토한 텍스트 복사" });
     expect(copy).toBeDisabled();
     fireEvent.click(screen.getByRole("checkbox", { name: /남아 있는 개인정보/ }));
     expect(copy).not.toBeDisabled();
+    rerender(fileWorkbench(true));
+    expect(copy).toBeDisabled();
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "표시된 내용만 OCR" }).checked).toBe(true);
     fireEvent.change(editor, { target: { value: "[이메일_1]에게 문의" } });
     expect(copy).toBeDisabled();
 
@@ -174,6 +181,9 @@ describe("file workbench", () => {
     fireEvent.click(screen.getByRole("button", { name: "응답 복원" }));
     expect((await screen.findByRole("textbox", { name: "복원된 응답" }) as HTMLTextAreaElement).value).toBe("sample@example.org");
     expect(restorePayload).toHaveBeenCalledWith("draft-id", "[이메일_1]");
+    fireEvent.click(screen.getByRole("button", { name: "다시 추출" }));
+    await screen.findByRole("textbox", { name: "공유할 텍스트" });
+    expect(preparePayload).toHaveBeenLastCalledWith("pdf-id", ["합성 이름"], true, true);
 
     fireEvent.click(screen.getByRole("button", { name: "레이아웃 검토" }));
     fireEvent.click(screen.getByRole("button", { name: "가림 영역 검토" }));

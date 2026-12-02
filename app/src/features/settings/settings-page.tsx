@@ -116,7 +116,7 @@ export function SettingsPage({
             </SettingsGroup>
           )}
           {section === "text" && (
-            <SettingsGroup title="텍스트">
+            <SettingsGroup title="탐지">
               <label className="setting-row">
                 <SettingLabel title="자동 탐지" description="텍스트를 입력할 때 가릴 후보를 표시합니다." />
                 <span className="flex size-11 shrink-0 items-center justify-center">
@@ -124,6 +124,17 @@ export function SettingsPage({
                     checked={preferences.autoDetect} onChange={(event) => {
                       const autoDetect = event.target.checked;
                       onChange((current) => ({ ...current, autoDetect }));
+                    }} />
+                </span>
+              </label>
+              <label className="setting-row">
+                <SettingLabel title="한국 금융정보 확장 탐지"
+                  description="국내 계좌·카드 번호를 더 넓게 탐지합니다. 텍스트, XLSX의 탐지한 값 모드, PDF·이미지의 AI용 텍스트에 적용됩니다." />
+                <span className="flex size-11 shrink-0 items-center justify-center">
+                  <input type="checkbox" className="size-5 accent-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                    checked={preferences.koreanFinance} onChange={({ target }) => {
+                      const koreanFinance = target.checked;
+                      onChange((current) => ({ ...current, koreanFinance }));
                     }} />
                 </span>
               </label>

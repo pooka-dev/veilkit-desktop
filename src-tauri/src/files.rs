@@ -372,13 +372,19 @@ pub async fn prepare_payload(
     input_id: String,
     dictionary: Vec<String>,
     visible_only: bool,
+    korean_finance: Option<bool>,
 ) -> Result<Value, AppError> {
     let _permit = access.begin_dialog()?;
     let input = access.get(&input_id)?;
     sidecar
         .call(
             "prepare_payload",
-            json!({ "media": input.media_source()?, "dictionary": dictionary, "visible_only": visible_only }),
+            json!({
+                "media": input.media_source()?,
+                "dictionary": dictionary,
+                "visible_only": visible_only,
+                "korean_finance": korean_finance.unwrap_or_default(),
+            }),
         )
         .await
 }

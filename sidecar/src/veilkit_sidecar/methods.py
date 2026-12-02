@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from veilkit import (
+    DetectionPolicy,
     DictionaryMatcher,
     KeysetAuthenticationError,
     KeysetNotFoundError,
@@ -54,6 +55,20 @@ def _text(params: Params) -> str:
     if len(text) > MAX_TEXT_CHARS:
         raise RpcError("INPUT_TOO_LARGE")
     return text
+
+
+def _finance_enabled(params: Params) -> bool:
+    enabled = params.pop("korean_finance", False)
+    if type(enabled) is not bool:
+        raise RpcError("INVALID_PARAMS")
+    return enabled
+
+
+def _detection_input(params: Params) -> tuple[str, list[str], DetectionPolicy | None]:
+    params = params.copy()
+    finance_enabled = _finance_enabled(params)
+    text, terms = _dictionary_input(params)
+    return text, terms, DetectionPolicy(korean_finance=True) if finance_enabled else None
 
 
 def _installed(module: str) -> bool:
@@ -228,6 +243,7 @@ class Session:
 
     def prepare_payload(self, params: Params) -> dict[str, Any]:
         params = params.copy()
+        korean_finance = _finance_enabled(params)
         visible_only = params.pop("visible_only", False)
         if type(visible_only) is not bool:
             raise RpcError("INVALID_PARAMS")
@@ -235,7 +251,11 @@ class Session:
         _, terms = _dictionary_input({"text": "", "dictionary": terms})
         self._draft = None
         draft, result = files._run_adapter(
-            payload.prepare, *files.media_input(source), _dictionary_matcher(terms), visible_only=visible_only
+            payload.prepare,
+            *files.media_input(source),
+            _dictionary_matcher(terms),
+            visible_only=visible_only,
+            korean_finance=korean_finance,
         )
         self._draft = draft
         return result
@@ -269,27 +289,27 @@ class Session:
         return files.restore_file(self._require_store(), source, target, options, keyset_id, identity, expected_sha256)
 
     def detect(self, params: Params) -> dict[str, Any]:
-        text, terms = _dictionary_input(params)
+        text, terms, policy = _detection_input(params)
         dictionary = _dictionary_matcher(terms)
         shielded, _, _ = _shielded(text, terms)
         to16 = utf16_offsets(text)
         return {
             "matches": [
                 {"start": to16(match.start), "end": to16(match.end), "kind": match.kind}
-                for match in detect_pii(shielded, dictionary=dictionary)
+                for match in detect_pii(shielded, dictionary=dictionary, policy=policy)
             ]
         }
 
     def mask_text(self, params: Params) -> dict[str, Any]:
-        text, terms = _dictionary_input(params)
+        text, terms, policy = _detection_input(params)
         store = self._require_store()
         dictionary = _dictionary_matcher(terms)
         shielded, existing, marker = _shielded(text, terms)
-        matches = detect_pii(shielded, dictionary=dictionary)
+        matches = detect_pii(shielded, dictionary=dictionary, policy=policy)
         if not matches:
             return {"text": text, "keyset_id": None, "spans": [], "verified": None}
         _check_mask_size(text, matches)
-        masked = pseudonymize(shielded, store, dictionary=dictionary)
+        masked = pseudonymize(shielded, store, dictionary=dictionary, policy=policy)
         try:
             output = unshield(masked.text, existing, marker)
         except ValueError:

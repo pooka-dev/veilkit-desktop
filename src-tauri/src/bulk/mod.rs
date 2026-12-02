@@ -169,9 +169,10 @@ impl Job {
         destination: PathBuf,
         restore: bool,
         manifest_key: Zeroizing<[u8; 32]>,
+        korean_finance: bool,
     ) -> Result<Self, AppError> {
         let output = Directory::open(&destination)?;
-        let mut plan = Plan::new(source, &output, restore, &manifest_key)?;
+        let mut plan = Plan::new(source, &output, restore, &manifest_key, korean_finance)?;
         let entries = std::mem::take(&mut plan.entries);
         let id = random_id()?;
         let manifest = if restore {
@@ -392,6 +393,7 @@ pub async fn bulk_start(
     sidecar: State<'_, Sidecar>,
     input_id: String,
     restore: bool,
+    korean_finance: Option<bool>,
 ) -> Result<Option<Snapshot>, AppError> {
     let _permit = files.begin_dialog()?;
     if bulk
@@ -410,9 +412,17 @@ pub async fn bulk_start(
     let Some(folder) = chosen else { return Ok(None) };
     let destination = folder.path().to_owned();
     let job = Arc::new(
-        tauri::async_runtime::spawn_blocking(move || Job::create(source, destination, restore, manifest_key))
-            .await
-            .map_err(|_| unavailable())??,
+        tauri::async_runtime::spawn_blocking(move || {
+            Job::create(
+                source,
+                destination,
+                restore,
+                manifest_key,
+                korean_finance.unwrap_or_default(),
+            )
+        })
+        .await
+        .map_err(|_| unavailable())??,
     );
     *bulk.current.lock().unwrap() = Some(job.clone());
     let snapshot = job.snapshot();
@@ -494,8 +504,15 @@ mod tests {
         let manifest_key = sidecar.manifest_key().await.unwrap();
 
         let selected = Source::select(std::slice::from_ref(&source)).unwrap();
-        assert!(Job::create(selected.clone(), source.join("nested"), false, manifest_key.clone()).is_err());
-        let job = Job::create(selected, masked.clone(), false, manifest_key.clone()).unwrap();
+        assert!(Job::create(
+            selected.clone(),
+            source.join("nested"),
+            false,
+            manifest_key.clone(),
+            false
+        )
+        .is_err());
+        let job = Job::create(selected, masked.clone(), false, manifest_key.clone(), false).unwrap();
         job.run(&sidecar).await;
         let snapshot = job.snapshot();
         assert_eq!((snapshot.done, snapshot.failed, snapshot.skipped), (1, 1, 3));
@@ -519,7 +536,7 @@ mod tests {
         assert_eq!(fs::read(masked.join("nested/sample.md")).unwrap(), masked_md);
 
         let selected = Source::select(std::slice::from_ref(&masked)).unwrap();
-        let restore = Job::create(selected.clone(), restored.clone(), true, manifest_key.clone()).unwrap();
+        let restore = Job::create(selected.clone(), restored.clone(), true, manifest_key.clone(), false).unwrap();
         restore.run(&sidecar).await;
         assert_eq!(restore.snapshot().done, 2);
         assert_eq!(fs::read_to_string(restored.join("nested/sample.md")).unwrap(), markdown);
@@ -528,14 +545,14 @@ mod tests {
         assert!(!restored.join(storage::MANIFEST).exists());
 
         fs::write(masked.join("nested/sample.md"), "# changed").unwrap();
-        let restore = Job::create(selected.clone(), changed.clone(), true, manifest_key.clone()).unwrap();
+        let restore = Job::create(selected.clone(), changed.clone(), true, manifest_key.clone(), false).unwrap();
         restore.run(&sidecar).await;
         let snapshot = restore.snapshot();
         assert_eq!((snapshot.done, snapshot.failed), (1, 1));
         assert_eq!(snapshot.issues[0].code, Issue::FileHashMismatch);
         assert!(!changed.join("nested/sample.md").exists());
         fs::remove_file(masked.join("scope.csv")).unwrap();
-        let restore = Job::create(selected, missing.clone(), true, manifest_key).unwrap();
+        let restore = Job::create(selected, missing.clone(), true, manifest_key, false).unwrap();
         restore.run(&sidecar).await;
         let snapshot = restore.snapshot();
         assert_eq!((snapshot.done, snapshot.failed), (0, 2));
@@ -564,7 +581,14 @@ mod tests {
             return;
         }
         let key = sidecar.manifest_key().await.unwrap();
-        let job = Job::create(Source::select(&[source]).unwrap(), masked.clone(), false, key.clone()).unwrap();
+        let job = Job::create(
+            Source::select(&[source]).unwrap(),
+            masked.clone(),
+            false,
+            key.clone(),
+            false,
+        )
+        .unwrap();
         job.run(&sidecar).await;
         assert_eq!(job.snapshot().done, 2);
         let path = masked.join(storage::MANIFEST);
@@ -579,7 +603,7 @@ mod tests {
         legacy.as_object_mut().unwrap().remove("authentication");
         for changed in [remapped, incomplete, legacy] {
             fs::write(&path, serde_json::to_vec(&changed).unwrap()).unwrap();
-            let attempt = Job::create(selection.clone(), restored.clone(), true, key.clone());
+            let attempt = Job::create(selection.clone(), restored.clone(), true, key.clone(), false);
             assert!(fs::read_dir(&restored).unwrap().next().is_none());
             assert_eq!(attempt.err().unwrap().code, "BULK_MANIFEST_UNAUTHENTICATED");
         }
@@ -599,6 +623,7 @@ mod tests {
             target.clone(),
             false,
             Zeroizing::new([7; 32]),
+            false,
         )
         .unwrap();
         let sidecar = Sidecar::new(Profile::new(

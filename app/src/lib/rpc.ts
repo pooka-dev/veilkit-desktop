@@ -36,7 +36,7 @@ export type AppStatus = {
 };
 export type AppError = { code: string; message: string };
 
-export type MaskInput = { text: string; dictionary?: readonly string[] };
+export type MaskInput = { text: string; dictionary?: readonly string[]; korean_finance?: boolean };
 
 type Methods = {
   capabilities: { params: Record<string, never>; result: Capabilities };

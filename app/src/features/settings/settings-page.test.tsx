@@ -83,7 +83,7 @@ describe("app settings", () => {
     fireEvent.click(button("작업으로 돌아가기"));
     await waitFor(() => expect(document.activeElement).toBe(direction));
     expect(saved()).toEqual({
-      theme: "dark", settingsSidebar: "left", autoDetect: false,
+      theme: "dark", settingsSidebar: "left", autoDetect: false, koreanFinance: false,
       xlsx: { engine: "openpyxl", mode: "all_cells", headerRows: 0 },
       csv: { header: false, mode: "all" },
     });
@@ -103,6 +103,41 @@ describe("app settings", () => {
     fireEvent.click(button("탐지 실행"));
     await screen.findByText("탐지 0건");
     expect(invokeMock).toHaveBeenCalledWith("rpc", expect.objectContaining({ method: "detect" }));
+  });
+
+  it("persists the finance option and applies it to detection and XLSX masking requests", async () => {
+    const { unmount } = render(<App />);
+    await screen.findByText(/준비됨/);
+    fireEvent.click(button("설정"));
+    go("텍스트");
+    const financeSetting = () => screen.getByRole<HTMLInputElement>("checkbox", { name: /^한국 금융정보 확장 탐지/ });
+    expect(financeSetting().checked).toBe(false);
+    fireEvent.click(financeSetting());
+    expect(saved().koreanFinance).toBe(true);
+
+    unmount();
+    expect(saved().koreanFinance).toBe(true);
+    render(<App />);
+    await screen.findByText(/준비됨/);
+    fireEvent.click(button("설정"));
+    go("텍스트");
+    expect(financeSetting().checked).toBe(true);
+    fireEvent.click(button("작업으로 돌아가기"));
+    const text = "이체 119-77-123456 국민인가요?";
+    fireEvent.change(screen.getByRole("textbox", { name: "가릴 텍스트" }), { target: { value: text } });
+    await screen.findByText("탐지 0건");
+    expect(invokeMock).toHaveBeenCalledWith("rpc", {
+      method: "detect", params: { text, dictionary: [], korean_finance: true },
+    });
+
+    fireEvent.click(button("파일"));
+    fireEvent.click(button("파일 선택"));
+    await screen.findByText("synthetic.xlsx");
+    fireEvent.click(button("가려서 저장"));
+    await waitFor(() => expect(invokeMock).toHaveBeenCalledWith("process_file", {
+      inputId: "chosen-xlsx",
+      operation: { kind: "mask", options: expect.objectContaining({ mode: "pii", korean_finance: true }) },
+    }));
   });
 
   it("moves the settings menu without remounting and restores the stored side", async () => {
