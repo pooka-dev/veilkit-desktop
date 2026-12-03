@@ -297,7 +297,7 @@ describe("session dictionary", () => {
       await user.click(maskButton());
       await screen.findByText("복원하면 원문과 정확히 일치합니다");
     } finally {
-      withoutDictionary.stop();
+      await withoutDictionary.stop();
     }
   });
 
@@ -349,7 +349,7 @@ describe("session dictionary", () => {
         });
         expect(screen.queryByText("적용한 사전을 사용할 수 없어 일반 규칙만 적용합니다.")).toBeNull();
       } finally {
-        switched.stop();
+        await switched.stop();
       }
     },
   );

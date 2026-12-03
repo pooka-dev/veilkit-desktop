@@ -73,10 +73,16 @@ Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍�
 
 ### Windows 11 x64 시험 설치본
 
-Windows PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. WebView2는 대상 PC에도 필요합니다. 아래 명령은 `veilkit-desktop`에서 실행합니다.
+빌드 PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. Rust, uv, Tesseract는 winget으로 설치할 수 있습니다. winget으로 설치한 뒤에는 새 PowerShell 창을 열어야 `PATH`가 반영됩니다. 아래 명령은 `veilkit-desktop`에서 실행합니다.
 
-1. [Tesseract Windows 설치 안내](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md)의 x64 배포본을 설치합니다. 설치 시 한국어를 선택하거나 [Tesseract 언어 데이터](https://github.com/tesseract-ocr/tessdata_fast)의 `kor.traineddata`를 설치 경로의 `tessdata`에 넣습니다. 같은 폴더에 `eng.traineddata`도 있어야 합니다.
-2. PowerShell에서 아래 명령을 실행합니다. 기본 설치 경로가 다르면 `-TesseractRoot 'C:\Tools\Tesseract-OCR'`를 붙입니다. 스크립트가 안내하는 배포 고지 파일과 DLL을 함께 배치합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다.
+```powershell
+winget install -e --id Rustlang.Rustup
+winget install -e --id astral-sh.uv
+winget install -e --id UB-Mannheim.TesseractOCR
+```
+
+1. [Tesseract Windows 설치 안내](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md)의 x64 배포본을 설치합니다. 설치할 때 한국어를 선택합니다. winget으로 설치하면 영어 데이터만 들어가므로 [Tesseract 언어 데이터](https://github.com/tesseract-ocr/tessdata_fast)의 `kor.traineddata`를 관리자 권한으로 `C:\Program Files\Tesseract-OCR\tessdata`에 넣습니다. 같은 폴더에 `eng.traineddata`도 있어야 합니다.
+2. PowerShell에서 아래 명령을 실행합니다. 기본 설치 경로가 다르면 `-TesseractRoot 'C:\Tools\Tesseract-OCR'`를 붙입니다. 스크립트는 Tesseract 설치 경로의 DLL과 한영 데이터, 최상위 또는 `doc\` 폴더의 라이선스 고지 파일을 함께 배치합니다. 고지 파일이 없으면 빌드를 멈춥니다. UB Mannheim 배포본에는 Tesseract 자체의 `LICENSE`만 있고, 함께 들어가는 서드파티 DLL의 고지 파일은 없습니다. 외부 배포 전에 이 고지 파일을 보완해야 합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다.
 
 ```powershell
 rustup target add x86_64-pc-windows-msvc
@@ -85,11 +91,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 
 설치본과 SHA-256은 실행 끝에 표시합니다. 출력 경로는 `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe`입니다. 설치본에는 CPython과 파일 의존성, Windows OCR 워커가 포함됩니다. 기본 빌드는 Tesseract와 한영 데이터를 같이 패키징합니다. 디지털 전용 빌드도 해당 PC 기본 설치 경로의 Tesseract 모델을 사용합니다.
 
+#### 설치 PC 요구사항
+
+- Windows 11 x64에서 실행합니다. WebView2는 Windows 11에 기본으로 들어 있습니다. 설치본은 WebView2를 설치하지 않으므로, WebView2가 없는 PC에는 [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)을 먼저 설치합니다.
+- Python과 Visual C++ 재배포 패키지를 따로 설치하지 않아도 됩니다. 기본 빌드에는 Tesseract도 들어 있습니다. `-WithoutBundledOcr` 빌드는 설치 PC의 Tesseract를 사용합니다. 앱 실행 파일과 OCR 워커는 Visual C++ 런타임을 정적으로 링크하고 Windows 기본 구성요소만 사용합니다. 동봉한 Python은 자신의 런타임 DLL을 함께 담고 있습니다.
+- 사용자 계정 단위로 `%LOCALAPPDATA%\Veilkit`에 설치되며 관리자 권한이 필요 없습니다. 무인 설치는 `Veilkit_0.1.0_x64-setup.exe /S`로 실행합니다. 제거는 같은 폴더의 `uninstall.exe`로 합니다.
+- 시험 설치본은 코드 서명이 없어 SmartScreen 경고가 표시됩니다. **추가 정보 → 실행**을 선택합니다.
+
 Windows 시험판의 파일 작업대는 PDF·PNG·JPEG를 지원합니다. 텍스트 작업대와 Windows 자격 증명 관리자 기반 로컬 키셋을 포함합니다. Office와 벌크, 복원 가능한 원본 형식의 파일 가리기는 macOS에서 제공합니다. Windows 네이티브 OCR 워커는 MSIX 패키지 ID가 있는 환경에서 실행할 수 있고, 이 NSIS 설치본은 Tesseract를 사용합니다. [Windows OCR 패키지 요구사항](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr)
 
 #### 설치 후 확인
 
 합성 이메일이 있는 디지털 PDF를 열고 텍스트 레이어 표시와 일관된 토큰을 확인합니다. 한영 문자가 들어간 스캔 PDF와 PNG를 열고 OCR 결과 및 응답 복원을 확인합니다. 레이아웃 모드에서 수동 가림 영역을 추가하고 페이지를 확인한 뒤 JPEG를 저장합니다. 결과의 긴 변이 1024px 이하인지, 원문이 상자 안에 남았는지, 같은 이름으로 덮어쓰기가 거부되는지 확인합니다.
+
+## Claude Code와 함께 쓰기
+
+이 앱은 네트워크를 쓰지 않으며 Claude Code와 직접 연결되지 않습니다. Claude Code의 요청을 가리는 로컬 게이트웨이와 화면 복원 훅은 [VeilKit의 Claude Code 연동](https://github.com/pooka-dev/veilkit-oss/blob/develop/integrations/claude-code/README.md)에 macOS·Linux·Windows 절차와 함께 있습니다. VeilKit 0.2.1까지의 게이트웨이는 Claude Code가 도구를 쓴 다음 요청을 502로 거부합니다. 도구를 쓰는 대화에는 그 이후 릴리스나 develop 브랜치의 게이트웨이를 사용합니다.
 
 ## 구조
 
