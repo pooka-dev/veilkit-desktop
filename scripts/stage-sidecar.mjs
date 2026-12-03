@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
 
 const version = "3.12.12";
@@ -36,8 +36,20 @@ try {
     const native = join(root, "native/windows-ocr");
     const nativeTarget = "x86_64-pc-windows-msvc";
     const cargoTarget = join(tauri, "target", "veilkit-windows-ocr");
-    run("cargo", ["build", "--manifest-path", join(native, "Cargo.toml"), "--locked", "--release",
-      "--target", nativeTarget, "--target-dir", cargoTarget]);
+    // Link the VC runtime statically: the worker sits outside python/, so it cannot reach the bundled vcruntime140.dll.
+    // Environment flags would replace a --config value, so append to them. This also overrides cargo
+    // config-file rustflags for this worker build; the worker needs none.
+    const inherited = process.env.CARGO_ENCODED_RUSTFLAGS
+      ?? (process.env.RUSTFLAGS ?? "").trim().split(/\s+/).join("\x1f");
+    execFileSync("cargo", ["build", "--manifest-path", join(native, "Cargo.toml"), "--locked", "--release",
+      "--target", nativeTarget, "--target-dir", cargoTarget], {
+      cwd: root,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        CARGO_ENCODED_RUSTFLAGS: [inherited, "-Ctarget-feature=+crt-static"].filter(Boolean).join("\x1f"),
+      },
+    });
     copyFileSync(join(cargoTarget, nativeTarget, "release", "windows-ocr.exe"), join(bundle, "windows-ocr.exe"));
 
     const tesseract = process.env.VEILKIT_BUILD_TESSERACT_DIR;
@@ -45,9 +57,15 @@ try {
       const output = join(bundle, "tesseract");
       mkdirSync(join(output, "tessdata"), { recursive: true });
       copyFileSync(join(tesseract, "tesseract.exe"), join(output, "tesseract.exe"));
-      const notices = readdirSync(tesseract).filter((name) => /^(licen[sc]e|copying|notice)/i.test(name));
+      // The UB Mannheim installer keeps its notices under doc\.
+      const notices = ["", "doc"]
+        .filter((folder) => existsSync(join(tesseract, folder)))
+        .flatMap((folder) => readdirSync(join(tesseract, folder))
+          .filter((name) => /^(licen[sc]e|copying|notice)/i.test(name))
+          .map((name) => join(folder, name)));
       if (!notices.length) throw new Error("Tesseract directory must include its redistribution notices");
       for (const name of [...notices, ...readdirSync(tesseract).filter((entry) => /\.dll$/i.test(entry))]) {
+        mkdirSync(dirname(join(output, name)), { recursive: true });
         cpSync(join(tesseract, name), join(output, name), { recursive: true });
       }
       for (const lang of ["kor", "eng"]) {
