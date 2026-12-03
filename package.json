@@ -11,7 +11,7 @@
     "stage:sidecar": "node scripts/stage-sidecar.mjs",
     "tauri": "tauri",
     "check": "npm --workspace app run check",
-    "test": "npm --workspace app run test"
+    "test": "npm --workspace app run test && node --test \"scripts/*.test.mjs\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.4"

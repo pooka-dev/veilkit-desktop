@@ -24,3 +24,7 @@
 | [0010](0010-native-vision-ocr.md) | macOS Vision OCR와 앱의 가림 경계 | Accepted |
 | [0011](0011-local-ai-file-payload.md) | 텍스트 우선 AI 문서 준비와 Windows 시험 배포 | Accepted |
 | [0012](0012-veilkit-release-wheel.md) | Desktop의 VeilKit 엔진을 릴리스 휠로 고정 | Accepted |
+| [0013](0013-audited-tesseract-bundle.md) | Windows 설치본에 감사한 Tesseract 실행 파일만 동봉 | Superseded by 0014 |
+| [0014](0014-source-built-tesseract.md) | Windows 설치본의 Tesseract를 GPL·LGPL 없이 소스에서 빌드 | Accepted |
+| [0015](0015-dependency-license-gate.md) | 설치본에 들어가는 의존성의 GPL·LGPL 검사 | Accepted |
+| [0016](0016-macos-lxml-system-libraries.md) | macOS의 lxml을 시스템 라이브러리로 소스 빌드 | Accepted |

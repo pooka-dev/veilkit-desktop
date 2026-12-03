@@ -1,0 +1,22 @@
+OpenJPEG 2.5.4: notices in compiled source files
+
+The OpenJPEG source files compiled into tesseract.exe also name the copyright holders below. Those files are under the same 2-clause BSD license as copyright.
+
+----- src/lib/openjp2 -----
+
+Copyright (c) 2003-2007, Francois-Olivier Devaux
+Copyright (c) 2006-2007, Parvatha Elangovan
+Copyright (c) 2007, Callum Lerwick <seg@haxxed.com>
+Copyright (c) 2007, Jonathan Ballard <dzonatas@dzonux.net>
+Copyright (c) 2008, 2011-2012, Centre National d'Etudes Spatiales (CNES), FR
+Copyright (c) 2008, Jerome Fimes, Communications & Systemes <jerome.fimes@c-s.fr>
+Copyright (c) 2010-2011, Kaori Hagihara
+Copyright (c) 2012, Carl Hetherington
+Copyright (c) 2015, Mathieu Malaterre <mathieu.malaterre@gmail.com>
+Copyright (c) 2015, Matthieu Darbois
+Copyright (c) 2016, Even Rouault
+Copyright (c) 2017, IntoPIX SA <support@intopix.com>
+Copyright (c) 2017, IntoPix SA <contact@intopix.com>
+Copyright (c) 2021, Aous Naman
+Copyright (c) 2021, Kakadu Software Pty Ltd, Australia
+Copyright (c) 2021, The University of New South Wales, Australia

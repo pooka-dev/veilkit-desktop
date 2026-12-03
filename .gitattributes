@@ -1,0 +1,2 @@
+# License texts are kept byte-for-byte as their upstream releases ship them.
+third_party/tesseract-windows/licenses/** -whitespace

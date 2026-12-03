@@ -1,0 +1,8 @@
+{
+  "$comment": "Tesseract for the Windows installer, built with the vcpkg commit pinned in components.json. Default features stay off so no GPL or LGPL library is linked.",
+  "dependencies": [
+    { "name": "tesseract", "default-features": false },
+    { "name": "leptonica", "default-features": false },
+    { "name": "tiff", "default-features": false }
+  ]
+}

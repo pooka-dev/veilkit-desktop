@@ -1,0 +1,131 @@
+{
+  "vcpkg": {
+    "repository": "https://github.com/microsoft/vcpkg",
+    "commit": "aa51188912cc6622d21fef9663697914f94e2855"
+  },
+  "licenseRefs": {
+    "LicenseRef-Leptonica-encoding": "The zlib-style permission in Leptonica 1.87.0 src/encoding.c, quoted in licenses/leptonica/source-notices.txt."
+  },
+  "components": [
+    {
+      "name": "Tesseract OCR",
+      "port": "tesseract",
+      "version": "5.5.4",
+      "license": "Apache-2.0",
+      "notices": [
+        "tesseract/copyright"
+      ],
+      "source": "https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.4"
+    },
+    {
+      "name": "Leptonica",
+      "port": "leptonica",
+      "version": "1.87.0",
+      "portVersion": 1,
+      "license": "BSD-2-Clause AND LicenseRef-Leptonica-encoding AND CC0-1.0",
+      "notices": [
+        "leptonica/copyright",
+        "leptonica/source-notices.txt"
+      ],
+      "source": "https://github.com/DanBloomberg/leptonica/releases/tag/1.87.0"
+    },
+    {
+      "name": "libjpeg-turbo",
+      "port": "libjpeg-turbo",
+      "version": "3.2.1",
+      "portVersion": 1,
+      "license": "IJG AND BSD-3-Clause AND Zlib",
+      "attribution": "This software is based in part on the work of the Independent JPEG Group.",
+      "notices": [
+        "libjpeg-turbo/copyright",
+        "libjpeg-turbo/README.ijg"
+      ],
+      "source": "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/tag/3.2.1"
+    },
+    {
+      "name": "libpng",
+      "port": "libpng",
+      "version": "1.6.59",
+      "portVersion": 1,
+      "license": "libpng-2.0",
+      "notices": [
+        "libpng/copyright"
+      ],
+      "source": "https://github.com/pnggroup/libpng/releases/tag/v1.6.59"
+    },
+    {
+      "name": "LibTIFF",
+      "port": "tiff",
+      "version": "4.7.2",
+      "license": "libtiff AND MIT AND BSD-4.3TAHOE",
+      "attribution": "LibTIFF LZW support is derived from software developed by the University of California, Berkeley.",
+      "notices": [
+        "tiff/copyright",
+        "tiff/source-notices.txt"
+      ],
+      "source": "https://gitlab.com/libtiff/libtiff/-/tags/v4.7.2"
+    },
+    {
+      "name": "zlib",
+      "port": "zlib",
+      "version": "1.4",
+      "license": "Zlib",
+      "notices": [
+        "zlib/copyright"
+      ],
+      "source": "https://github.com/madler/zlib/releases/tag/v1.4"
+    },
+    {
+      "name": "GIFLIB",
+      "port": "giflib",
+      "version": "6.1.3",
+      "license": "MIT",
+      "notices": [
+        "giflib/copyright",
+        "giflib/source-notices.txt"
+      ],
+      "source": "https://sourceforge.net/projects/giflib/files/giflib-6.1.3.tar.gz/download"
+    },
+    {
+      "name": "OpenJPEG",
+      "port": "openjpeg",
+      "version": "2.5.4",
+      "license": "BSD-2-Clause",
+      "notices": [
+        "openjpeg/copyright",
+        "openjpeg/source-notices.txt"
+      ],
+      "source": "https://github.com/uclouvain/openjpeg/releases/tag/v2.5.4"
+    },
+    {
+      "name": "libwebp",
+      "port": "libwebp",
+      "version": "1.6.0",
+      "portVersion": 3,
+      "license": "BSD-3-Clause",
+      "notices": [
+        "libwebp/copyright"
+      ],
+      "source": "https://github.com/webmproject/libwebp/releases/tag/v1.6.0"
+    },
+    {
+      "name": "Tesseract language data (tessdata_fast)",
+      "version": "4.1.0",
+      "license": "Apache-2.0",
+      "downloads": {
+        "tessdata/kor.traineddata": {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/kor.traineddata",
+          "sha256": "6b85e11d9bbf07863b97b3523b1b112844c43e713df8b66418a081fd1060b3b2"
+        },
+        "tessdata/eng.traineddata": {
+          "url": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/eng.traineddata",
+          "sha256": "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+        }
+      },
+      "notices": [
+        "tessdata/LICENSE"
+      ],
+      "source": "https://github.com/tesseract-ocr/tessdata_fast/releases/tag/4.1.0"
+    }
+  ]
+}
