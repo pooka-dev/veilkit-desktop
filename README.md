@@ -71,18 +71,22 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked restores_after_reopenin
 
 Apple Silicon macOS에서 `npm run build`를 실행하면 앱에 CPython과 텍스트·파일 사이드카 의존성을 동봉하고 `.app`과 `.dmg`를 생성합니다. 빌드는 `sidecar/uv.lock`으로 다운로드한 릴리스 휠의 해시를 검증합니다. 로컬 검증용 임시 서명이 적용됩니다. Tauri의 기본 출력은 `src-tauri/target/release/bundle/`입니다.
 
+두 플랫폼의 빌드는 설치본에 들어가는 의존성의 라이선스를 확인합니다. 대상은 개발 의존성을 포함한 npm 패키지, Rust 크레이트, Python 런타임과 패키지입니다. 감사한 라이선스 목록(`scripts/license-audit.mjs`)만으로 쓸 수 있는 선택지가 없으면 빌드가 멈춥니다. GPL·LGPL은 이 목록에 없습니다. 목록 밖의 라이선스나 읽을 수 없는 라이선스도 마찬가지로 멈춥니다. Python은 [`third_party/sidecar-python/packages.json`](third_party/sidecar-python/packages.json)의 감사 목록과 설치 결과가 같아야 합니다. 따라서 `sidecar/uv.lock`을 바꾸면 이 목록도 다시 감사해 갱신합니다. 동봉하는 Python에는 CPython의 `ensurepip`(pip와 그 안의 certifi)을 넣지 않습니다. [ADR 0015](docs/adr/0015-dependency-license-gate.md)
+
+macOS 빌드는 lxml을 PyPI 휠 대신 `sidecar/uv.lock`에 고정한 소스에서 빌드합니다. PyPI 휠은 GNU libiconv(LGPL)를 정적으로 링크하기 때문입니다. 빌드한 lxml은 macOS의 `/usr/lib`에 있는 libxml2·libxslt를 씁니다. 빌드 PC에는 Xcode Command Line Tools(`xcode-select --install`)가 필요하고, 첫 빌드는 lxml 소스와 Cython·setuptools를 내려받습니다. 빌드는 lxml이 시스템 라이브러리 밖을 링크하거나 라이브러리 복사본을 품으면 멈춥니다. SDK의 libxml2·libxslt 헤더가 macOS 13의 시스템 라이브러리보다 새로워도 멈춥니다. 비교 기준인 macOS 13의 버전은 아직 `scripts/lxml-macos.mjs`에 기록되지 않았으므로, macOS 13에서 `xmllint --version`과 `xsltproc --version`으로 측정해 적기 전에는 빌드가 멈춥니다. 기본 SDK가 더 새로우면 `SDKROOT`로 오래된 SDK(예: `macosx14.0`)를, 또는 `DEVELOPER_DIR`로 오래된 Xcode를 고릅니다. lxml이 셸로 실행하는 설정 스크립트를 임시 폴더에 두므로, `TMPDIR` 경로에 공백이 있어도 빌드가 멈춥니다. 라이선스가 없는 XSL 파일을 담은 `lxml.isoschematron`은 설치본에서 뺍니다. 이 경로는 아직 Mac에서 확인하지 않았습니다(`261204_002`). [ADR 0016](docs/adr/0016-macos-lxml-system-libraries.md)
+
 ### Windows 11 x64 시험 설치본
 
-빌드 PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. Rust, uv, Tesseract는 winget으로 설치할 수 있습니다. winget으로 설치한 뒤에는 새 PowerShell 창을 열어야 `PATH`가 반영됩니다. 아래 명령은 `veilkit-desktop`에서 실행합니다.
+빌드 PC에 Node.js 24 x64, Rust stable MSVC 툴체인, uv, Git, Visual Studio Build Tools의 **Desktop development with C++** 및 Windows SDK, Microsoft Edge WebView2 Evergreen Runtime을 준비합니다. Rust와 uv는 winget으로 설치할 수 있습니다. winget으로 설치한 뒤에는 새 PowerShell 창을 열어야 `PATH`가 반영됩니다. 아래 명령은 `veilkit-desktop`에서 실행합니다.
 
 ```powershell
 winget install -e --id Rustlang.Rustup
 winget install -e --id astral-sh.uv
-winget install -e --id UB-Mannheim.TesseractOCR
 ```
 
-1. [Tesseract Windows 설치 안내](https://github.com/tesseract-ocr/tessdoc/blob/main/Installation.md)의 x64 배포본을 설치합니다. 설치할 때 한국어를 선택합니다. winget으로 설치하면 영어 데이터만 들어가므로 [Tesseract 언어 데이터](https://github.com/tesseract-ocr/tessdata_fast)의 `kor.traineddata`를 관리자 권한으로 `C:\Program Files\Tesseract-OCR\tessdata`에 넣습니다. 같은 폴더에 `eng.traineddata`도 있어야 합니다.
-2. PowerShell에서 아래 명령을 실행합니다. 기본 설치 경로가 다르면 `-TesseractRoot 'C:\Tools\Tesseract-OCR'`를 붙입니다. 스크립트는 Tesseract 설치 경로의 DLL과 한영 데이터, 최상위 또는 `doc\` 폴더의 라이선스 고지 파일을 함께 배치합니다. 고지 파일이 없으면 빌드를 멈춥니다. UB Mannheim 배포본에는 Tesseract 자체의 `LICENSE`만 있고, 함께 들어가는 서드파티 DLL의 고지 파일은 없습니다. 외부 배포 전에 이 고지 파일을 보완해야 합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다.
+1. 기본 빌드는 Tesseract를 [vcpkg](https://github.com/microsoft/vcpkg)로 소스에서 빌드합니다. 스크립트는 [`third_party/tesseract-windows/components.json`](third_party/tesseract-windows/components.json)에 고정한 vcpkg 커밋을 `src-tauri/target/tesseract-windows`에 받아 씁니다. 첫 빌드는 vcpkg 도구와 소스, CMake·Ninja·NASM을 내려받아 컴파일하므로 네트워크가 필요하고 시간이 걸립니다. 다음 빌드부터는 vcpkg 바이너리 캐시(`%LOCALAPPDATA%\vcpkg\archives`)를 씁니다. 빌드 스크립트는 vcpkg의 익명 사용 데이터 전송을 끈 채로 실행합니다.
+2. 빌드한 `tesseract.exe`에는 Tesseract, Leptonica, libjpeg-turbo, libpng, LibTIFF, zlib, GIFLIB, OpenJPEG, libwebp와 MSVC 런타임이 정적으로 링크되어 DLL이 필요 없습니다. curl과 libarchive 기능을 끄고, LibTIFF는 vcpkg 포트의 기본값대로 JBIG 없이 빌드되므로 GPL·LGPL 구성요소가 들어가지 않습니다. 한영 데이터는 tessdata_fast 4.1.0에서 받아 SHA-256을 확인합니다. 빌드는 다음 경우에 멈춥니다. 설치한 포트나 버전, 라이선스 원문이 목록과 다른 경우, 목록의 라이선스가 감사한 라이선스 목록 밖인 경우, `tesseract.exe`가 Windows 기본 DLL 밖의 DLL을 불러오는 경우입니다. vcpkg는 빌드 PC의 `VCPKG_*` 환경 변수 없이, 메트릭을 끈 채로(`VCPKG_DISABLE_METRICS=1`, `--disable-metrics`) 실행합니다. vcpkg 커밋을 올릴 때는 목록과 `licenses/`를 다시 확인해 갱신합니다. 설치본의 `sidecar\tesseract`에는 구성요소별 라이선스 원문과 소스 파일의 저작권 고지(`licenses\`), 목록(`THIRD_PARTY_NOTICES.txt`)이 함께 들어갑니다.
+3. PowerShell에서 아래 명령을 실행합니다. Tesseract 없이 디지털 PDF만 먼저 확인하려면 `-WithoutBundledOcr`를 붙입니다. 이 빌드는 설치 PC의 Tesseract(`C:\Program Files\Tesseract-OCR`, kor·eng 데이터 포함)를 씁니다.
 
 ```powershell
 rustup target add x86_64-pc-windows-msvc
@@ -94,7 +98,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-windows.ps1
 #### 설치 PC 요구사항
 
 - Windows 11 x64에서 실행합니다. WebView2는 Windows 11에 기본으로 들어 있습니다. 설치본은 WebView2를 설치하지 않으므로, WebView2가 없는 PC에는 [Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)을 먼저 설치합니다.
-- Python과 Visual C++ 재배포 패키지를 따로 설치하지 않아도 됩니다. 기본 빌드에는 Tesseract도 들어 있습니다. `-WithoutBundledOcr` 빌드는 설치 PC의 Tesseract를 사용합니다. 앱 실행 파일과 OCR 워커는 Visual C++ 런타임을 정적으로 링크하고 Windows 기본 구성요소만 사용합니다. 동봉한 Python은 자신의 런타임 DLL을 함께 담고 있습니다.
+- Python과 Visual C++ 재배포 패키지를 따로 설치하지 않아도 됩니다. 기본 빌드에는 Tesseract도 들어 있습니다. `-WithoutBundledOcr` 빌드는 설치 PC의 Tesseract를 사용합니다. 앱 실행 파일과 OCR 워커, 동봉한 `tesseract.exe`는 Visual C++ 런타임을 정적으로 링크하고 Windows 기본 구성요소만 사용합니다. 동봉한 Python은 자신의 런타임 DLL을 함께 담고 있습니다.
 - 사용자 계정 단위로 `%LOCALAPPDATA%\Veilkit`에 설치되며 관리자 권한이 필요 없습니다. 무인 설치는 `Veilkit_0.1.0_x64-setup.exe /S`로 실행합니다. 제거는 같은 폴더의 `uninstall.exe`로 합니다.
 - 시험 설치본은 코드 서명이 없어 SmartScreen 경고가 표시됩니다. **추가 정보 → 실행**을 선택합니다.
 
@@ -123,4 +127,4 @@ Windows 시험판의 파일 작업대는 PDF·PNG·JPEG를 지원합니다. 텍�
 
 ## 라이선스
 
-MIT. pooka에서 가져온 디자인 토큰과 컴포넌트, 번들한 글꼴의 고지는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.
+MIT. pooka에서 가져온 디자인 토큰과 컴포넌트, 번들한 글꼴, Windows 설치본에 동봉하는 Tesseract 구성요소의 고지, 설치본 의존성의 라이선스 검사 범위는 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)에 있습니다.

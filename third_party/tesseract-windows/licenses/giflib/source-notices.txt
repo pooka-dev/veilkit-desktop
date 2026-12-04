@@ -1,0 +1,10 @@
+GIFLIB 6.1.3: notices in compiled source files
+
+COPYING names no copyright holder. The GIFLIB source files compiled into tesseract.exe name the holders below and are under the MIT license in copyright.
+
+----- dgif_lib.c, egif_lib.c, gifalloc.c, gif_err.c, gif_font.c, gif_hash.c, openbsd-reallocarray.c -----
+
+(C) Copyright 1989 Gershon Elber
+(C) Eric S. Raymond <esr@thyrsus.com>
+Copyright (C) 2008 Otto Moerbeek <otto@drijf.net>
+Copyright (C) Eric S. Raymond <esr@thyrsus.com>

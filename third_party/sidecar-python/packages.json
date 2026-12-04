@@ -1,0 +1,141 @@
+{
+  "$comment": "Python runtime and packages the installers bundle in sidecar/python, audited from the installed files on 2026-12-04. 'license' is the package's own license and must equal its METADATA License-Expression when it declares one. 'bundled' lists the native libraries and vendored code the runtime or wheel ships. 'licenseRefs' defines the LicenseRef- ids used here; they pass only in this file. The build stops when the installed packages, versions or runtime build differ from this list, or when a license offers no choice made only of audited licenses (scripts/license-audit.mjs).",
+  "licenseRefs": {
+    "LicenseRef-ElementTree": "The ElementTree license in lxml 6.2.0 doc/licenses/elementtree.txt, for code derived from ElementTree: use, copying, modification and distribution with the copyright and permission notices, without the authors' names in advertising.",
+    "LicenseRef-Public-Domain": "Code its authors placed in the public domain. pyahocorasick 2.3.1 declares \"License: BSD-3-Clause and Public-Domain\" in METADATA, and its LICENSE holds the BSD-3-Clause text."
+  },
+  "runtime": {
+    "name": "CPython (python-build-standalone)",
+    "version": "3.12.12",
+    "build": "20260211",
+    "license": "PSF-2.0",
+    "bundled": {
+      "win32": [
+        { "name": "OpenSSL 3.5.5", "license": "Apache-2.0" },
+        { "name": "libffi", "license": "MIT" },
+        { "name": "SQLite", "license": "blessing" },
+        { "name": "Tcl/Tk 8.6.12", "license": "TCL" },
+        { "name": "Tix 8.4.3", "license": "TCL" },
+        { "name": "bzip2 1.0.8", "license": "bzip2-1.0.6" },
+        { "name": "liblzma", "license": "0BSD" },
+        { "name": "zlib", "license": "Zlib" },
+        { "name": "mpdecimal", "license": "BSD-2-Clause" },
+        { "name": "Expat 2.7.3", "license": "MIT" }
+      ],
+      "darwin": [
+        { "name": "OpenSSL 3.5.5", "license": "Apache-2.0" },
+        { "name": "libffi", "license": "MIT" },
+        { "name": "SQLite", "license": "blessing" },
+        { "name": "Tcl/Tk 9.0", "license": "TCL" },
+        { "name": "itcl 4.3.5", "license": "TCL" },
+        { "name": "thread 3.0.4", "license": "TCL" },
+        { "name": "bzip2 1.0.8", "license": "bzip2-1.0.6" },
+        { "name": "liblzma", "license": "0BSD" },
+        { "name": "mpdecimal", "license": "BSD-2-Clause" },
+        { "name": "Expat 2.6.3", "license": "MIT" }
+      ]
+    },
+    "note": "On macOS libpython links the system libedit, ncurses and zlib in /usr/lib, and _dbm the system ndbm, so GNU readline, GNU gdbm, ncurses and zlib are not bundled. Windows has neither readline nor _dbm. The runtime is copied without ensurepip, so its pip wheel and the certifi vendored in it are not bundled."
+  },
+  "packages": {
+    "win32": [
+      { "name": "cffi", "version": "2.1.1", "license": "MIT-0", "bundled": [{ "name": "libffi", "license": "MIT" }] },
+      {
+        "name": "cryptography", "version": "50.0.2", "license": "Apache-2.0 OR BSD-3-Clause",
+        "bundled": [
+          { "name": "OpenSSL", "license": "Apache-2.0" },
+          { "name": "Rust crates (sboms/cryptography-rust.cyclonedx.json)", "license": "(MIT OR Apache-2.0) AND (Apache-2.0 OR BSD-3-Clause) AND BSD-3-Clause AND MIT AND Apache-2.0 AND (Apache-2.0 OR GPL-2.0-only) AND (Apache-2.0 WITH LLVM-exception) AND Unicode-3.0" }
+        ]
+      },
+      {
+        "name": "pillow", "version": "13.0.0", "license": "MIT-CMU",
+        "bundled": [
+          { "name": "brotli", "license": "MIT" },
+          { "name": "FreeType", "license": "FTL OR GPL-2.0-or-later" },
+          { "name": "HarfBuzz", "license": "MIT" },
+          { "name": "Raqm", "license": "MIT" },
+          { "name": "Little CMS", "license": "MIT" },
+          { "name": "libavif", "license": "BSD-2-Clause" },
+          { "name": "dav1d 1.5.3", "license": "BSD-2-Clause" },
+          { "name": "libaom 3.14.1", "license": "BSD-2-Clause" },
+          { "name": "libyuv", "license": "BSD-3-Clause" },
+          { "name": "libjpeg-turbo", "license": "IJG AND BSD-3-Clause AND Zlib" },
+          { "name": "libpng", "license": "libpng-2.0" },
+          { "name": "libwebp", "license": "BSD-3-Clause" },
+          { "name": "OpenJPEG", "license": "BSD-2-Clause" },
+          { "name": "LibTIFF", "license": "libtiff" },
+          { "name": "liblzma", "license": "0BSD" },
+          { "name": "zlib-ng", "license": "Zlib" }
+        ],
+        "note": "HarfBuzz and Raqm are linked into PIL/_imagingft, and dav1d, libaom and libyuv into PIL/_avif. FriBiDi (LGPL) and libimagequant (GPL) are listed in the SBOM but not bundled: _imaging has no libimagequant, and Raqm only loads FriBiDi from the PC when one is installed there, so PIL.features reports raqm, fribidi and harfbuzz unavailable. libaom also comes with the AOMedia patent license."
+      },
+      { "name": "pyahocorasick", "version": "2.3.1", "license": "BSD-3-Clause AND LicenseRef-Public-Domain" },
+      { "name": "pycparser", "version": "3.12", "license": "BSD-3-Clause" },
+      {
+        "name": "pypdfium2", "version": "5.15.2", "license": "Apache-2.0 OR BSD-3-Clause",
+        "bundled": [
+          { "name": "PDFium", "license": "BSD-3-Clause AND Apache-2.0" },
+          { "name": "PDFium dependencies (licenses/BUILD_LICENSES)", "license": "Apache-2.0 AND MIT AND BSD-3-Clause AND BSD-2-Clause AND Zlib AND libpng-2.0 AND libtiff AND IJG AND Unicode-3.0 AND (FTL OR GPL-2.0-or-later) AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0) AND (Apache-2.0 OR MIT OR BSL-1.0)" }
+        ],
+        "note": "METADATA License reads 'BSD-3-Clause, Apache-2.0, dependency licenses'. The GCC runtime and libunwind in BUILD_LICENSES ship only in musl and Android wheels."
+      },
+      { "name": "veilkit", "version": "0.2.0", "license": "MIT" },
+      { "name": "veilkit-sidecar", "version": "0.1.0", "license": "MIT" }
+    ],
+    "darwin": [
+      { "name": "cffi", "version": "2.1.1", "license": "MIT-0", "bundled": [{ "name": "libffi", "license": "MIT" }] },
+      {
+        "name": "cryptography", "version": "50.0.2", "license": "Apache-2.0 OR BSD-3-Clause",
+        "bundled": [
+          { "name": "OpenSSL", "license": "Apache-2.0" },
+          { "name": "Rust crates (sboms/cryptography-rust.cyclonedx.json)", "license": "(MIT OR Apache-2.0) AND (Apache-2.0 OR BSD-3-Clause) AND BSD-3-Clause AND MIT AND Apache-2.0 AND (Apache-2.0 OR GPL-2.0-only) AND (Apache-2.0 WITH LLVM-exception) AND Unicode-3.0" }
+        ]
+      },
+      { "name": "defusedxml", "version": "0.7.1", "license": "PSF-2.0" },
+      { "name": "et-xmlfile", "version": "2.0.0", "license": "MIT" },
+      {
+        "name": "lxml", "version": "6.2.0", "license": "BSD-3-Clause AND PSF-2.0 AND LicenseRef-ElementTree",
+        "note": "macOS builds lxml from the sdist pinned in sidecar/uv.lock (scripts/lxml-macos.mjs). It links the libxml2, libxslt, libexslt and zlib in /usr/lib, which macOS provides, so none of them is bundled; the build stops if a compiled lxml module links anything else or defines their symbols. The PyPI wheel instead links static copies with GNU libiconv. lxml.isoschematron is left out: its RNG2Schtrn.xsl and XSD2Schtrn.xsl carry no license, and nothing in the sidecar imports it. PSF-2.0 covers code taken from CPython. python-docx needs lxml."
+      },
+      { "name": "openpyxl", "version": "3.1.5", "license": "MIT" },
+      {
+        "name": "pillow", "version": "13.0.0", "license": "MIT-CMU",
+        "bundled": [
+          { "name": "brotli", "license": "MIT" },
+          { "name": "FreeType", "license": "FTL OR GPL-2.0-or-later" },
+          { "name": "HarfBuzz", "license": "MIT" },
+          { "name": "Raqm", "license": "MIT" },
+          { "name": "Little CMS", "license": "MIT" },
+          { "name": "libavif", "license": "BSD-2-Clause" },
+          { "name": "dav1d", "license": "BSD-2-Clause" },
+          { "name": "libaom 3.14.1", "license": "BSD-2-Clause" },
+          { "name": "libyuv", "license": "BSD-3-Clause" },
+          { "name": "libjpeg-turbo", "license": "IJG AND BSD-3-Clause AND Zlib" },
+          { "name": "libpng", "license": "libpng-2.0" },
+          { "name": "libwebp", "license": "BSD-3-Clause" },
+          { "name": "OpenJPEG", "license": "BSD-2-Clause" },
+          { "name": "LibTIFF", "license": "libtiff" },
+          { "name": "liblzma", "license": "0BSD" },
+          { "name": "libxcb and libXau", "license": "X11" },
+          { "name": "zlib-ng", "license": "Zlib" }
+        ],
+        "note": "Raqm is linked into PIL/_imagingft, and dav1d, libaom and libyuv into PIL/.dylibs/libavif. PIL/.dylibs holds no FriBiDi or libimagequant library. libaom also comes with the AOMedia patent license."
+      },
+      { "name": "pyahocorasick", "version": "2.3.1", "license": "BSD-3-Clause AND LicenseRef-Public-Domain" },
+      { "name": "pycparser", "version": "3.12", "license": "BSD-3-Clause" },
+      {
+        "name": "pypdfium2", "version": "5.15.2", "license": "Apache-2.0 OR BSD-3-Clause",
+        "bundled": [
+          { "name": "PDFium", "license": "BSD-3-Clause AND Apache-2.0" },
+          { "name": "PDFium dependencies (licenses/BUILD_LICENSES)", "license": "Apache-2.0 AND MIT AND BSD-3-Clause AND BSD-2-Clause AND Zlib AND libpng-2.0 AND libtiff AND IJG AND Unicode-3.0 AND (FTL OR GPL-2.0-or-later) AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0) AND (Apache-2.0 OR MIT OR BSL-1.0)" }
+        ],
+        "note": "METADATA License reads 'BSD-3-Clause, Apache-2.0, dependency licenses'. The GCC runtime and libunwind in BUILD_LICENSES ship only in musl and Android wheels."
+      },
+      { "name": "python-docx", "version": "1.2.0", "license": "MIT" },
+      { "name": "typing-extensions", "version": "4.16.0", "license": "PSF-2.0" },
+      { "name": "veilkit", "version": "0.2.0", "license": "MIT" },
+      { "name": "veilkit-native-formats", "version": "0.2.0", "license": "MIT AND Apache-2.0 AND (Apache-2.0 WITH LLVM-exception) AND Unicode-3.0" },
+      { "name": "veilkit-sidecar", "version": "0.1.0", "license": "MIT" }
+    ]
+  }
+}
