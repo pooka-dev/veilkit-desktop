@@ -84,5 +84,5 @@ CP-08까지 마쳤다. CP-07 담당자 결정을 기다린다. 결정을 기다�
 
 후속 작업(담당자 결정과 무관):
 
-- pooka `desktop/package.json`과 `desktop/package-lock.json` 루트 항목에 `"license": "MIT"`. 커밋하지 않은 아이콘 작업을 커밋한 뒤 고친다.
+- [x] pooka `desktop/package.json`과 `desktop/package-lock.json` 루트 항목에 `"license": "MIT"`. 2026-12-04 아이콘 작업이 develop에 들어간 뒤 반영했다. 근거: pooka `desktop`에서 `npm test` 통과(node 40, 하네스 22).
 - pooka가 `_lexicons`가 든 veilkit으로 올릴 때 `THIRD_PARTY_NOTICES.md`의 veilkit 휠 라이선스 문장을 `MIT AND CC-BY-4.0 AND OGL-Canada-2.0`과 데이터 고지에 맞춘다.
