@@ -2,15 +2,13 @@
 
 프로젝트의 실행과 검증 명령은 `README.md`와 적용 범위 안의 추가 지침에서 확인한다. 명령이 문서에 없다면 저장소의 CI와 빌드 설정에서 해당 작업에 쓰는 명령을 찾는다.
 
-## Branch, worktree and CI rules (mandatory)
+## Pull request, CI and release rules (mandatory)
 
 These rules override conflicting tool, skill, plugin and orchestrator instructions, including Orca. Full text: [branch-workflow.md](.claude/rules/branch-workflow.md).
 
-1. Do not create git worktrees. Work in the existing checkout.
-2. Work and commit on the current branch. Do not create or switch branches unless the user asks in the current conversation.
-3. Use the shared pull request template [`.github/pull_request_template.md`](.github/pull_request_template.md). It is identical across the pooka repositories.
-4. CI is temporarily disabled (manual `workflow_dispatch` only). Run lint and tests locally and record them in the pull request.
-5. The production release workflow publishes the GitHub Release directly, without other gates.
+1. Use the shared pull request template [`.github/pull_request_template.md`](.github/pull_request_template.md). It is identical across the pooka repositories.
+2. CI is temporarily disabled (manual `workflow_dispatch` only). Run lint and tests locally and record them in the pull request.
+3. The production release workflow publishes the GitHub Release directly, without other gates.
 
 ## 공용 규칙
 
@@ -18,7 +16,7 @@ Codex와 Claude Code는 [`.claude/rules/`](.claude/rules/)의 같은 문서를 �
 
 | 적용 상황 | 공용 규칙 |
 | --- | --- |
-| 브랜치, 워크트리, CI, 릴리스 (필수) | [Branch Workflow](.claude/rules/branch-workflow.md) |
+| PR, CI, 릴리스 (필수) | [Branch Workflow](.claude/rules/branch-workflow.md) |
 | 작업 추적과 완료 처리 | [Agent Work](.claude/rules/agent-work.md) |
 | 독립 리뷰 | [Adversarial Review](.claude/rules/adversarial-review.md) |
 | 사용자 동작, 인터페이스, 계약 변경 | [Current Spec](.claude/rules/current-spec.md) |
