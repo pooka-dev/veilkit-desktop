@@ -76,13 +76,13 @@ CP-08까지 마쳤다. CP-07 담당자 결정을 기다린다. 결정을 기다�
 
 - pooka-landing의 라이선스(형제 저장소와 같은 MIT 제안), 저작권자 표기, 브랜드 자산(POOKA 이름, 마스코트) 제외 여부
 - 저작권자 표기 통일: veilkit-oss `pooka-dev`+`pooka contributors`, pooka `pooka contributors`, desktop `Veilkit Desktop contributors`. 법인이나 실명으로 바꿀지
-- 출처 기록이 없는 자료: pooka `frontend/public/landing/workspace-still-life.webp`, landing의 검토 시안 HTML·JPG, Gemini·ImageGen 생성 이미지 17장과 `concept.md`
+- 출처 기록이 없는 자료: (결정 2026-12-04: pooka `frontend/public/landing/workspace-still-life.webp`는 삭제. 랜딩 첫 화면 그림을 빼고 공유 이미지는 `/opengraph-image`로 바꿨다) landing의 검토 시안 HTML·JPG, Gemini·ImageGen 생성 이미지 17장과 `concept.md`
 - 공개 범위에서 뺄 내부 자료: veilkit-oss `plans/veilkit-next/*.ko.md` 3개(.gitignore에 있으나 강제 추적), benchmarks 문서의 Pooka 내부 경로, landing 작업 기록의 비공개 저장소 경로. pooka는 이미 public이고 이력에 `plans/`·`agent-work/`가 남아 있다.
-- pooka의 react-leaflet·@react-leaflet/core(Hippocratic-2.1, OSI 비승인). `frontend/src/components/chat/map-leaflet.tsx`가 import하지만, 이를 동적으로 부르는 `map-message.tsx`의 `MapMessage`를 쓰는 곳이 없어 번들(`.next/static`)에는 없다. 빼기로 하면 두 파일도 함께 지운다.
+- pooka의 react-leaflet·@react-leaflet/core(Hippocratic-2.1, OSI 비승인). `frontend/src/components/chat/map-leaflet.tsx`가 import하지만, 이를 동적으로 부르는 `map-message.tsx`의 `MapMessage`를 쓰는 곳이 없어 번들(`.next/static`)에는 없다. 결정 2026-12-04: 제거. `leaflet`·`react-leaflet`·`@types/leaflet`, 두 파일과 `MapSpec`·`MapMarker` 타입을 지웠다.
 - pooka 설치본 고지: 프런트엔드 번들의 npm 의존성 전문, a2ui·antlr4 라이선스 원문, caniuse-lite(CC-BY-4.0). pooka 쪽 작업으로 등록할지
 - MPL-2.0 허용(veilkit-desktop의 option-ext)
 
 후속 작업(담당자 결정과 무관):
 
-- pooka `desktop/package.json`과 `desktop/package-lock.json` 루트 항목에 `"license": "MIT"`. 커밋하지 않은 아이콘 작업을 커밋한 뒤 고친다.
+- [x] pooka `desktop/package.json`과 `desktop/package-lock.json` 루트 항목에 `"license": "MIT"`. 2026-12-04 아이콘 작업이 develop에 들어간 뒤 반영했다. 근거: pooka `desktop`에서 `npm test` 통과(node 40, 하네스 22).
 - pooka가 `_lexicons`가 든 veilkit으로 올릴 때 `THIRD_PARTY_NOTICES.md`의 veilkit 휠 라이선스 문장을 `MIT AND CC-BY-4.0 AND OGL-Canada-2.0`과 데이터 고지에 맞춘다.
